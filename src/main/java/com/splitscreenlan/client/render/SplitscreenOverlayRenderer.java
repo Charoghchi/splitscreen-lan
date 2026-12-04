@@ -58,7 +58,10 @@ public final class SplitscreenOverlayRenderer {
             // Draw compact player + input badge in top-left corner of each viewport
             if (config.isPerViewportHud()) {
                 PlayerInputProfile profile = config.getProfile(vp.playerIndex());
-                String badge = "P" + (vp.playerIndex() + 1) + " • " + shortDeviceTag(profile);
+                String lanTag = (vp.playerIndex() == 0 && SplitscreenLanClient.getSessionManager().getLanBridge().isLanReady())
+                        ? " • LAN:" + SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort()
+                        : "";
+                String badge = "P" + (vp.playerIndex() + 1) + " • " + shortDeviceTag(profile) + lanTag;
                 int badgeX = vp.x() + 6;
                 int badgeY = vp.y() + 6;
                 int textWidth = client.font.width(badge);

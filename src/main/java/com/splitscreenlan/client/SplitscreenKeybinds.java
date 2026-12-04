@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.client.gui.SplitscreenConfigScreen;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.input.GamepadInputApplier;
 import com.splitscreenlan.viewport.LayoutMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -81,5 +82,7 @@ public final class SplitscreenKeybinds {
         }
 
         SplitscreenLanClient.getInputRouter().pollAll();
+        GamepadInputApplier.applyToPrimaryPlayer(client, SplitscreenLanClient.getInputRouter());
+        SplitscreenLanClient.getSessionManager().getLanBridge().tick(client);
     }
 }

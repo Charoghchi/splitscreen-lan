@@ -15,6 +15,7 @@ public final class SplitscreenSessionManager {
     private final SplitscreenConfig config;
     private final ViewportManager viewportManager;
     private final InputRouter inputRouter;
+    private final LanSplitscreenBridge lanBridge;
     private final List<PlayerSlot> slots;
 
     public SplitscreenSessionManager(
@@ -25,11 +26,16 @@ public final class SplitscreenSessionManager {
         this.config = config;
         this.viewportManager = viewportManager;
         this.inputRouter = inputRouter;
+        this.lanBridge = new LanSplitscreenBridge();
         List<PlayerSlot> list = new ArrayList<>(SplitscreenConfig.MAX_PLAYERS);
         for (int i = 0; i < SplitscreenConfig.MAX_PLAYERS; i++) {
             list.add(new PlayerSlot(i));
         }
         this.slots = Collections.unmodifiableList(list);
+    }
+
+    public LanSplitscreenBridge getLanBridge() {
+        return lanBridge;
     }
 
     public List<PlayerSlot> getActiveSlots() {
