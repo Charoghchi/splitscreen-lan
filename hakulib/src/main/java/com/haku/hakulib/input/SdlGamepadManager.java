@@ -206,6 +206,13 @@ public final class SdlGamepadManager {
         return Math.copySign(Math.min(1.0f, normalized), rawValue);
     }
 
+    /**
+     * Smooth quadratic response curve for Right Stick camera aiming (precise small movements, fast turns).
+     */
+    public static float applySmoothLookCurve(float value) {
+        return value * Math.abs(value);
+    }
+
     public boolean isSouthPressed(int deviceIndex) {
         return isStandardOrGenericButtonPressed(deviceIndex, SDL_GAMEPAD_BUTTON_SOUTH, 0);
     }
@@ -290,13 +297,13 @@ public final class SdlGamepadManager {
 
         float lx = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_LEFTX), dz);
         float ly = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_LEFTY), dz);
-        float rx = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_RIGHTX), dz);
-        float ry = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_RIGHTY), dz);
+        float rx = applySmoothLookCurve(applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_RIGHTX), dz));
+        float ry = applySmoothLookCurve(applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_RIGHTY), dz));
 
         targetState.moveStrafe = -lx;
         targetState.moveForward = -ly;
-        targetState.lookDeltaX = rx * sens * 8.0f;
-        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 8.0f;
+        targetState.lookDeltaX = rx * sens * 6.0f;
+        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 6.0f;
 
         targetState.jump = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_SOUTH);
         targetState.sneak = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_EAST);
@@ -326,13 +333,13 @@ public final class SdlGamepadManager {
 
         float lx = applyDeadzone(readJoystickAxis(handle, 0), dz);
         float ly = applyDeadzone(readJoystickAxis(handle, 1), dz);
-        float rx = applyDeadzone(readJoystickAxis(handle, 2), dz);
-        float ry = applyDeadzone(readJoystickAxis(handle, 3), dz);
+        float rx = applySmoothLookCurve(applyDeadzone(readJoystickAxis(handle, 2), dz));
+        float ry = applySmoothLookCurve(applyDeadzone(readJoystickAxis(handle, 3), dz));
 
         targetState.moveStrafe = -lx;
         targetState.moveForward = -ly;
-        targetState.lookDeltaX = rx * sens * 8.0f;
-        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 8.0f;
+        targetState.lookDeltaX = rx * sens * 6.0f;
+        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 6.0f;
 
         targetState.jump = readJoystickButton(handle, 0);
         targetState.sneak = readJoystickButton(handle, 1);

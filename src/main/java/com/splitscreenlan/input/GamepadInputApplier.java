@@ -5,6 +5,7 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
@@ -31,6 +32,10 @@ public final class GamepadInputApplier {
         }
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
+        // If Controlify is installed, yield P1's controller to Controlify to avoid double input
+        if (slot == 0 && FabricLoader.getInstance().isModLoaded("controlify")) {
+            return;
+        }
         PlayerInputProfile profile = config.getProfile(slot);
         if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
             return;

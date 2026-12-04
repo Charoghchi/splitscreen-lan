@@ -9,6 +9,7 @@ import com.splitscreenlan.input.InputRouter;
 import com.splitscreenlan.session.SplitscreenSessionManager;
 import com.splitscreenlan.viewport.ViewportManager;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +32,8 @@ public final class SplitscreenLanClient implements ClientModInitializer {
 
         configManager = new ConfigManager();
         SplitscreenConfig config = configManager.load();
+        // Always start in clean Singleplayer mode on game launch
+        config.setSplitscreenEnabled(false);
 
         viewportManager = new ViewportManager(config);
         inputRouter = new InputRouter(config);
@@ -38,6 +41,12 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         SplitscreenKeybinds.register();
         SplitscreenOverlayRenderer.register();
         OptionsScreenIntegration.register();
+
+        // Reset back to Singleplayer whenever leaving a world
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            config.setSplitscreenEnabled(false);
+            sessionManager.getInProcessSessionManager().clearExtraPlayers();
+        });
 
         LOGGER.info(
                 "Splitscreen LAN initialized (players={}, layout={}).",

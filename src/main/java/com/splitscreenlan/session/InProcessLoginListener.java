@@ -6,8 +6,10 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ServerboundPongPacket;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.network.protocol.configuration.ClientConfigurationPacketListener;
 import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
 import net.minecraft.network.protocol.configuration.ClientboundSelectKnownPacks;
@@ -57,6 +59,7 @@ public final class InProcessLoginListener {
                             SplitscreenLanClient.LOGGER.info("In-process player '{}' authenticated with IntegratedServer.", username);
                             connection.send(ServerboundLoginAcknowledgedPacket.INSTANCE);
                             connection.setupOutboundProtocol(ConfigurationProtocols.SERVERBOUND);
+                            connection.send(new ServerboundClientInformationPacket(ClientInformation.createDefault()));
                             connection.setupInboundProtocol(
                                     ConfigurationProtocols.CLIENTBOUND,
                                     createConfigurationListener(connection, username, registryAccess)
