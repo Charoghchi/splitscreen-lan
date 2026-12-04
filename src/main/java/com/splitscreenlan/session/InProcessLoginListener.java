@@ -1,7 +1,9 @@
 package com.splitscreenlan.session;
 
 import com.splitscreenlan.SplitscreenLanClient;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
@@ -34,7 +36,7 @@ public final class InProcessLoginListener {
     private InProcessLoginListener() {
     }
 
-    public static ClientLoginPacketListener create(Connection connection, String username) {
+    public static ClientLoginPacketListener create(Connection connection, String username, RegistryAccess registryAccess) {
         return (ClientLoginPacketListener) Proxy.newProxyInstance(
                 ClientLoginPacketListener.class.getClassLoader(),
                 new Class<?>[]{ClientLoginPacketListener.class},
@@ -57,7 +59,7 @@ public final class InProcessLoginListener {
                             connection.setupOutboundProtocol(ConfigurationProtocols.SERVERBOUND);
                             connection.setupInboundProtocol(
                                     ConfigurationProtocols.CLIENTBOUND,
-                                    createConfigurationListener(connection, username)
+                                    createConfigurationListener(connection, username, registryAccess)
                             );
                         } else if (pkt instanceof ClientboundCustomQueryPacket query) {
                             connection.send(new ServerboundCustomQueryAnswerPacket(query.transactionId(), null));
@@ -70,7 +72,11 @@ public final class InProcessLoginListener {
         );
     }
 
-    private static ClientConfigurationPacketListener createConfigurationListener(Connection connection, String username) {
+    private static ClientConfigurationPacketListener createConfigurationListener(
+            Connection connection,
+            String username,
+            RegistryAccess registryAccess
+    ) {
         return (ClientConfigurationPacketListener) Proxy.newProxyInstance(
                 ClientConfigurationPacketListener.class.getClassLoader(),
                 new Class<?>[]{ClientConfigurationPacketListener.class},
@@ -95,10 +101,13 @@ public final class InProcessLoginListener {
                                     username
                             );
                             connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
-                            connection.setupOutboundProtocol(GameProtocols.SERVERBOUND);
+                            var decorator = RegistryFriendlyByteBuf.decorator(registryAccess);
+                            var serverboundPlay = GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator);
+                            var clientboundPlay = GameProtocols.CLIENTBOUND_TEMPLATE.bind(decorator);
+                            connection.setupOutboundProtocol(serverboundPlay);
                             connection.setupInboundProtocol(
-                                    GameProtocols.CLIENTBOUND,
-                                    createPlayListener(connection, username)
+                                    clientboundPlay,
+                                    createPlayListener(connection, clientboundPlay)
                             );
                         } else if (pkt instanceof ClientboundKeepAlivePacket keepAlive) {
                             connection.send(new ServerboundKeepAlivePacket(keepAlive.getId()));
@@ -113,7 +122,10 @@ public final class InProcessLoginListener {
         );
     }
 
-    private static ClientGamePacketListener createPlayListener(Connection connection, String username) {
+    private static ClientGamePacketListener createPlayListener(
+            Connection connection,
+            net.minecraft.network.ProtocolInfo<ClientGamePacketListener> clientboundPlay
+    ) {
         return (ClientGamePacketListener) Proxy.newProxyInstance(
                 ClientGamePacketListener.class.getClassLoader(),
                 new Class<?>[]{ClientGamePacketListener.class},
@@ -123,10 +135,10 @@ public final class InProcessLoginListener {
                         return connection.isConnected();
                     }
                     if ("protocol".equals(name)) {
-                        return GameProtocols.CLIENTBOUND.id();
+                        return clientboundPlay.id();
                     }
                     if ("flow".equals(name)) {
-                        return GameProtocols.CLIENTBOUND.flow();
+                        return clientboundPlay.flow();
                     }
                     if (args != null && args.length == 1 && args[0] != null) {
                         Object pkt = args[0];
