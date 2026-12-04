@@ -136,19 +136,24 @@ public final class InProcessLoginListener {
     }
 
     private static Object bindTemplate(Object template, Object decorator) throws Exception {
+        // First prefer exact 1-argument bind(Function)
         for (var m : template.getClass().getMethods()) {
-            if ("bind".equals(m.getName())) {
-                if (m.getParameterCount() == 1) {
-                    return m.invoke(template, decorator);
-                } else if (m.getParameterCount() == 2) {
-                    Class<?> ctxType = m.getParameterTypes()[1];
-                    Object ctx = Proxy.newProxyInstance(
-                            ctxType.getClassLoader(),
-                            new Class<?>[]{ctxType},
-                            (p, meth, a) -> defaultReturn(meth.getReturnType())
-                    );
-                    return m.invoke(template, decorator, ctx);
-                }
+            if ("bind".equals(m.getName()) && m.getParameterCount() == 1) {
+                return m.invoke(template, decorator);
+            }
+        }
+        // Otherwise use 2-argument bind(Function, Context)
+        for (var m : template.getClass().getMethods()) {
+            if ("bind".equals(m.getName()) && m.getParameterCount() == 2) {
+                Class<?> ctxType = m.getParameterTypes()[1];
+                Object ctx = ctxType.isInterface()
+                        ? Proxy.newProxyInstance(
+                                ctxType.getClassLoader(),
+                                new Class<?>[]{ctxType},
+                                (p, meth, a) -> defaultReturn(meth.getReturnType())
+                        )
+                        : (GameProtocols.Context) () -> false;
+                return m.invoke(template, decorator, ctx);
             }
         }
         return null;
