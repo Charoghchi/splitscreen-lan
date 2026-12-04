@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "splitscreen-lan",
+  "version": "${version}",
+  "name": "Splitscreen LAN",
+  "description": "A lightweight, mod-friendly single-window LAN split-screen mod for Minecraft 26.3 supporting 2 to 4 players with per-player keyboard/mouse or SDL controller configuration, toggleable layouts, aspect-ratio correction, and per-viewport HUDs.",
+  "authors": [
+    "Charoghchi"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Charoghchi/splitscreen-lan",
+    "sources": "https://github.com/Charoghchi/splitscreen-lan",
+    "issues": "https://github.com/Charoghchi/splitscreen-lan/issues"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.splitscreenlan.SplitscreenLanClient"
+    ]
+  },
+  "mixins": [
+    "splitscreen-lan.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

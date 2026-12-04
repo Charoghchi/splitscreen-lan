@@ -1,0 +1,18 @@
+{
+  "category.splitscreen-lan.general": "اسپلیت‌اسکرین لن (Splitscreen LAN)",
+  "key.splitscreen-lan.toggle": "فعال/غیرفعال‌سازی اسپلیت‌اسکرین",
+  "key.splitscreen-lan.cycle_layout": "تغییر چیدمان صفحه",
+  "key.splitscreen-lan.open_config": "باز کردن تنظیمات اسپلیت‌اسکرین",
+  "screen.splitscreen-lan.config.title": "تنظیمات Splitscreen LAN",
+  "option.splitscreen-lan.player_count": "تعداد بازیکنان: %d",
+  "option.splitscreen-lan.layout": "چیدمان: %s",
+  "option.splitscreen-lan.input_device": "ورودی بازیکن %d: %s",
+  "layout.splitscreen-lan.horizontal": "افقی (بالا / پایین)",
+  "layout.splitscreen-lan.vertical": "عمودی (چپ / راست)",
+  "layout.splitscreen-lan.grid_2x2": "شبکه‌ای ۲×۲",
+  "layout.splitscreen-lan.focus_top": "تمرکز بالا (۱ + ۲)",
+  "layout.splitscreen-lan.focus_left": "تمرکز چپ (۱ + ۲)",
+  "input.splitscreen-lan.keyboard_mouse": "کیبورد و ماوس",
+  "input.splitscreen-lan.gamepad_sdl": "دسته بازی (SDL)",
+  "input.splitscreen-lan.unassigned": "تنظیم‌نشده"
+}

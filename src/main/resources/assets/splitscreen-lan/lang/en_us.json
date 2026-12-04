@@ -1,0 +1,18 @@
+{
+  "category.splitscreen-lan.general": "Splitscreen LAN",
+  "key.splitscreen-lan.toggle": "Toggle Splitscreen",
+  "key.splitscreen-lan.cycle_layout": "Cycle Splitscreen Layout",
+  "key.splitscreen-lan.open_config": "Open Splitscreen Settings",
+  "screen.splitscreen-lan.config.title": "Splitscreen LAN Settings",
+  "option.splitscreen-lan.player_count": "Players: %d",
+  "option.splitscreen-lan.layout": "Layout: %s",
+  "option.splitscreen-lan.input_device": "Player %d Input: %s",
+  "layout.splitscreen-lan.horizontal": "Horizontal (Top / Bottom)",
+  "layout.splitscreen-lan.vertical": "Vertical (Left / Right)",
+  "layout.splitscreen-lan.grid_2x2": "2x2 Grid",
+  "layout.splitscreen-lan.focus_top": "Focus Top (1 + 2)",
+  "layout.splitscreen-lan.focus_left": "Focus Left (1 + 2)",
+  "input.splitscreen-lan.keyboard_mouse": "Keyboard & Mouse",
+  "input.splitscreen-lan.gamepad_sdl": "Controller (SDL)",
+  "input.splitscreen-lan.unassigned": "Unassigned"
+}
