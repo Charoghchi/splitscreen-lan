@@ -41,15 +41,28 @@ public final class SplitscreenOverlayRenderer {
             return;
         }
 
-        int slotIndex = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
-        PlayerInputProfile profile = config.getProfile(slotIndex);
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        var viewports = SplitscreenLanClient.getViewportManager().computeViewports(width, height);
 
-        String displayName = (profile.getPlayerName() != null && !profile.getPlayerName().isBlank())
-                ? profile.getPlayerName()
-                : ("P" + (slotIndex + 1));
+        for (var vp : viewports) {
+            if (!vp.isValid()) {
+                continue;
+            }
+            // Subtle 1px divider border between viewports inside the single window
+            graphics.fill(vp.x(), vp.y(), vp.x() + vp.width(), vp.y() + 1, 0xAA000000);
+            graphics.fill(vp.x(), vp.y() + vp.height() - 1, vp.x() + vp.width(), vp.y() + vp.height(), 0xAA000000);
+            graphics.fill(vp.x(), vp.y(), vp.x() + 1, vp.y() + vp.height(), 0xAA000000);
+            graphics.fill(vp.x() + vp.width() - 1, vp.y(), vp.x() + vp.width(), vp.y() + vp.height(), 0xAA000000);
 
-        // Clean top-left player name with drop shadow (no bulky box)
-        graphics.text(client.font, Component.literal(displayName), 6, 6, 0xFFFFFFFF, true);
+            PlayerInputProfile profile = config.getProfile(vp.playerIndex());
+            String displayName = (profile.getPlayerName() != null && !profile.getPlayerName().isBlank())
+                    ? profile.getPlayerName()
+                    : ("P" + (vp.playerIndex() + 1));
+
+            // Clean top-left player name with drop shadow inside each viewport
+            graphics.text(client.font, Component.literal(displayName), vp.x() + 6, vp.y() + 6, 0xFFFFFFFF, true);
+        }
     }
 
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {

@@ -3,6 +3,8 @@ package com.splitscreenlan.session;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.Connection;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,9 +20,10 @@ public final class InProcessSessionManager {
     public InProcessSessionManager() {
     }
 
-    public InProcessPlayerSession addPlayer(int slotIndex, String username, PlayerInputProfile profile) {
+    public InProcessPlayerSession addPlayer(Minecraft client, int slotIndex, String username, PlayerInputProfile profile) {
         removePlayer(slotIndex);
-        InProcessPlayerSession session = new InProcessPlayerSession(slotIndex, username, profile);
+        Connection conn = InProcessServerConnector.connectToIntegratedServer(client, username);
+        InProcessPlayerSession session = new InProcessPlayerSession(slotIndex, username, profile, conn);
         sessions.add(session);
         SplitscreenLanClient.LOGGER.info(
                 "Added in-process split-screen player '{}' at slot P{} (single-window mode).",
@@ -31,11 +34,23 @@ public final class InProcessSessionManager {
     }
 
     public void removePlayer(int slotIndex) {
-        sessions.removeIf(s -> s.getSlotIndex() == slotIndex);
+        sessions.removeIf(s -> {
+            if (s.getSlotIndex() == slotIndex) {
+                InProcessServerConnector.disconnect(s.getLocalConnection(), "Splitscreen player left");
+                return true;
+            }
+            return false;
+        });
     }
 
     public void clearExtraPlayers() {
-        sessions.removeIf(s -> s.getSlotIndex() > 0);
+        sessions.removeIf(s -> {
+            if (s.getSlotIndex() > 0) {
+                InProcessServerConnector.disconnect(s.getLocalConnection(), "Splitscreen closed");
+                return true;
+            }
+            return false;
+        });
     }
 
     public List<InProcessPlayerSession> getActiveSessions() {

@@ -91,7 +91,7 @@ public final class JoinPlayerNameScreen extends Screen {
         // Register player inside the SINGLE Minecraft process & window (no 2nd client launched)
         SplitscreenLanClient.getSessionManager()
                 .getInProcessSessionManager()
-                .addPlayer(targetSlot, chosenName, profile);
+                .addPlayer(this.minecraft, targetSlot, chosenName, profile);
 
         if (this.minecraft != null) {
             if (this.minecraft.player != null) {
