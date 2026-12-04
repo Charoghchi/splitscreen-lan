@@ -49,7 +49,7 @@ public final class SplitscreenOverlayRenderer {
                 : ("P" + (slotIndex + 1));
 
         // Clean top-left player name with drop shadow (no bulky box)
-        graphics.text(client.font, Component.literal(displayName), 6, 6, 0xFFFFFF, true);
+        graphics.text(client.font, Component.literal(displayName), 6, 6, 0xFFFFFFFF, true);
     }
 
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {
@@ -64,7 +64,7 @@ public final class SplitscreenOverlayRenderer {
 
         graphics.fill(x, y, x + w, y + h, 0xCC121212);
         graphics.fill(x, y, x + w, y + 1, 0xFF55FF55);
-        graphics.centeredText(client.font, title, guiW / 2, y + 6, 0xFFFFFF);
-        graphics.centeredText(client.font, actions, guiW / 2, y + 19, 0xAAFFAA);
+        graphics.centeredText(client.font, title, guiW / 2, y + 6, 0xFFFFFFFF);
+        graphics.centeredText(client.font, actions, guiW / 2, y + 19, 0xFFAAFFAA);
     }
 }

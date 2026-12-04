@@ -196,7 +196,7 @@ public final class SplitscreenConfigScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
-        graphics.centeredText(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
+        graphics.centeredText(this.font, this.title, this.width / 2, 14, 0xFFFFFFFF);
     }
 
     @Override
