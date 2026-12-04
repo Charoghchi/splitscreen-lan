@@ -3,10 +3,10 @@ package com.splitscreenlan.client;
 import com.haku.hakulib.HakuLib;
 import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
+import com.splitscreenlan.client.gui.JoinPlayerNameScreen;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
-import com.splitscreenlan.session.SplitscreenInstanceLauncher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -103,33 +103,16 @@ public final class ControllerJoinPromptManager {
 
     private static void confirmJoin(Minecraft client, int sdlIndex, String deviceName) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
-        int targetSlot = config.isSplitscreenEnabled()
-                ? Math.min(SplitscreenConfig.MAX_PLAYERS - 1, config.getPlayerCount())
-                : 1;
-
+        int targetSlot;
         if (!config.isSplitscreenEnabled()) {
-            config.setSplitscreenEnabled(true);
-            config.setPlayerCount(2);
             targetSlot = 1;
         } else if (config.getPlayerCount() < SplitscreenConfig.MAX_PLAYERS) {
             targetSlot = config.getPlayerCount();
-            config.setPlayerCount(targetSlot + 1);
+        } else {
+            targetSlot = SplitscreenConfig.MAX_PLAYERS - 1;
         }
 
-        PlayerInputProfile profile = config.getProfile(targetSlot);
-        profile.setDeviceType(InputDeviceType.GAMEPAD_SDL);
-        profile.setSdlDeviceIndex(sdlIndex);
-        SplitscreenLanClient.getConfigManager().save();
-
-        int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
-        SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
-
-        if (client.player != null) {
-            client.player.sendOverlayMessage(
-                    Component.translatable("prompt.splitscreen-lan.joined", "P" + (targetSlot + 1), deviceName)
-            );
-        }
-        SplitscreenLanClient.LOGGER.info("Assigned controller '{}' to P{} via join prompt.", deviceName, targetSlot + 1);
+        client.gui.setScreen(new JoinPlayerNameScreen(client.gui.screen(), targetSlot, sdlIndex, deviceName));
     }
 
     private static void clearPrompt() {
