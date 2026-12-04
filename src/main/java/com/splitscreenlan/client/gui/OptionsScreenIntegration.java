@@ -28,7 +28,7 @@ public final class OptionsScreenIntegration {
                         btn -> client.gui.setScreen(new SplitscreenConfigScreen(screen))
                 ).bounds(x, y, buttonWidth, buttonHeight).build();
 
-                Screens.getButtons(screen).add(splitscreenBtn);
+                Screens.getWidgets(screen).add(splitscreenBtn);
             }
         });
     }
