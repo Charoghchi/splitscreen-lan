@@ -1,4 +1,4 @@
-### English اینگلیسی:
+### English (اینگلیسی)
 
 # Splitscreen LAN
 
