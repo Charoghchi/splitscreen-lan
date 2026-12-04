@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -72,16 +73,13 @@ public final class InProcessPlayerController {
 
                     double dx = (strafe * cos - forward * sin) * speed;
                     double dz = (forward * cos + strafe * sin) * speed;
-                    Vec3 vel = player.getDeltaMovement();
-                    player.setDeltaMovement(dx, vel.y, dz);
-                    player.hurtMarked = true;
+                    player.move(MoverType.SELF, new Vec3(dx, 0.0, dz));
                 }
 
                 // 4. Jump when on ground
                 if (jump && player.onGround()) {
                     Vec3 vel = player.getDeltaMovement();
                     player.setDeltaMovement(vel.x, 0.42, vel.z);
-                    player.hurtMarked = true;
                 }
             });
         }
