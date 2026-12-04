@@ -31,7 +31,7 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 
 ## Controls & Settings
 
-- Open **Options → Splitscreen...** (or press **`F10`**) to configure players, layout, and per-player input devices.
+- Open **Pause Menu → Splitscreen...** (or press **`F10`**) to configure players, layout, and per-player input devices.
 - **`F8`** — Toggle Splitscreen ON / OFF
 - **`F9`** — Cycle Splitscreen Layout
 - **`F10`** — Open Splitscreen Settings
