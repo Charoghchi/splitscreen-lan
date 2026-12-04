@@ -28,12 +28,14 @@ jobs:
       - name: Build mod
         run: gradle build
 
+      - name: Collect mod JARs into flat folder
+        run: |
+          mkdir -p dist
+          cp build/libs/*.jar hakulib/build/libs/*.jar dist/
+          rm -f dist/*-sources.jar
+
       - name: Upload Splitscreen LAN & HakuLib JAR artifacts
         uses: actions/upload-artifact@v4
         with:
           name: splitscreen-lan-and-hakulib-jars
-          path: |
-            build/libs/*.jar
-            hakulib/build/libs/*.jar
-            !build/libs/*-sources.jar
-            !hakulib/build/libs/*-sources.jar
+          path: dist/*.jar
