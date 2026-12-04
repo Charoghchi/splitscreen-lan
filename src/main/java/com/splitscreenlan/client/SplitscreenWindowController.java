@@ -25,8 +25,10 @@ public final class SplitscreenWindowController {
         long windowHandle = client.getWindow().handle();
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
         SdlWindowLayoutManager windowManager = HakuLib.getWindowLayoutManager();
+        var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
 
-        if (!config.isSplitscreenEnabled()) {
+        // Only tile windows when Splitscreen is enabled AND at least 2 instances are active
+        if (!config.isSplitscreenEnabled() || udp.getActivePeerCount() == 0) {
             windowManager.restoreBorderedWindow(windowHandle);
             return;
         }
