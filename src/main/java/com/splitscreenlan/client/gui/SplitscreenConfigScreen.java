@@ -2,6 +2,7 @@ package com.splitscreenlan.client.gui;
 
 import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
+import com.splitscreenlan.client.SplitscreenWindowController;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
@@ -201,6 +202,7 @@ public final class SplitscreenConfigScreen extends Screen {
     @Override
     public void onClose() {
         SplitscreenLanClient.getConfigManager().save();
+        SplitscreenWindowController.syncWindowLayout(this.minecraft);
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(this.parent);
         }

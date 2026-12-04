@@ -25,6 +25,7 @@ public final class SplitscreenKeybinds {
     private static KeyMapping toggleSplitscreenKey;
     private static KeyMapping cycleLayoutKey;
     private static KeyMapping openConfigKey;
+    private static int tickCounter = 0;
 
     private SplitscreenKeybinds() {
     }
@@ -58,6 +59,7 @@ public final class SplitscreenKeybinds {
             boolean next = !config.isSplitscreenEnabled();
             config.setSplitscreenEnabled(next);
             SplitscreenLanClient.getConfigManager().save();
+            SplitscreenWindowController.syncWindowLayout(client);
             if (client.player != null) {
                 client.player.sendOverlayMessage(
                         Component.literal("Splitscreen: " + (next ? "ON" : "OFF"))
@@ -69,6 +71,7 @@ public final class SplitscreenKeybinds {
             LayoutMode nextLayout = config.getLayoutMode().next();
             config.setLayoutMode(nextLayout);
             SplitscreenLanClient.getConfigManager().save();
+            SplitscreenWindowController.syncWindowLayout(client);
             if (client.player != null) {
                 client.player.sendOverlayMessage(
                         Component.translatable("option.splitscreen-lan.layout",
@@ -84,5 +87,15 @@ public final class SplitscreenKeybinds {
         SplitscreenLanClient.getInputRouter().pollAll();
         GamepadInputApplier.applyToPrimaryPlayer(client, SplitscreenLanClient.getInputRouter());
         SplitscreenLanClient.getSessionManager().getLanBridge().tick(client);
+
+        var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
+        if (++tickCounter >= 10) {
+            tickCounter = 0;
+            int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
+            udp.broadcastHeartbeat(config, lanPort);
+        }
+        if (udp.consumeRemoteLayoutDirty()) {
+            SplitscreenWindowController.syncWindowLayout(client);
+        }
     }
 }
