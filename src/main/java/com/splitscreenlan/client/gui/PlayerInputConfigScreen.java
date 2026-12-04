@@ -6,6 +6,7 @@ import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -35,7 +36,22 @@ public final class PlayerInputConfigScreen extends Screen {
         int buttonWidth = 220;
         int rowH = 20;
         int stepY = 24;
-        int y = 40;
+        int y = 36;
+
+        // 0. Player Name (e.g. "P1", "Haku")
+        EditBox nameBox = new EditBox(
+                this.font,
+                centerX - buttonWidth / 2,
+                y,
+                buttonWidth,
+                rowH,
+                Component.literal("Player Name")
+        );
+        nameBox.setMaxLength(16);
+        nameBox.setValue(profile.getPlayerName() != null ? profile.getPlayerName() : ("P" + (profile.getPlayerIndex() + 1)));
+        nameBox.setResponder(profile::setPlayerName);
+        addRenderableWidget(nameBox);
+        y += stepY;
 
         // 1. Detected Input Device selector
         addRenderableWidget(Button.builder(

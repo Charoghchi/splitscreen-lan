@@ -16,6 +16,7 @@ public final class SplitscreenSessionManager {
     private final ViewportManager viewportManager;
     private final InputRouter inputRouter;
     private final LanSplitscreenBridge lanBridge;
+    private final SplitscreenUdpCoordinator udpCoordinator;
     private final List<PlayerSlot> slots;
 
     public SplitscreenSessionManager(
@@ -27,6 +28,8 @@ public final class SplitscreenSessionManager {
         this.viewportManager = viewportManager;
         this.inputRouter = inputRouter;
         this.lanBridge = new LanSplitscreenBridge();
+        this.udpCoordinator = new SplitscreenUdpCoordinator();
+        this.udpCoordinator.start();
         List<PlayerSlot> list = new ArrayList<>(SplitscreenConfig.MAX_PLAYERS);
         for (int i = 0; i < SplitscreenConfig.MAX_PLAYERS; i++) {
             list.add(new PlayerSlot(i));
@@ -36,6 +39,10 @@ public final class SplitscreenSessionManager {
 
     public LanSplitscreenBridge getLanBridge() {
         return lanBridge;
+    }
+
+    public SplitscreenUdpCoordinator getUdpCoordinator() {
+        return udpCoordinator;
     }
 
     public List<PlayerSlot> getActiveSlots() {
