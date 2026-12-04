@@ -86,6 +86,7 @@ public final class SplitscreenKeybinds {
 
         SplitscreenLanClient.getInputRouter().pollAll();
         GamepadInputApplier.applyToPrimaryPlayer(client, SplitscreenLanClient.getInputRouter());
+        ControllerJoinPromptManager.tick(client);
         SplitscreenLanClient.getSessionManager().getLanBridge().tick(client);
 
         var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();

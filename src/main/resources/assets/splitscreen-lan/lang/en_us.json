@@ -14,5 +14,8 @@
   "layout.splitscreen-lan.focus_left": "Focus Left (1 + 2)",
   "input.splitscreen-lan.keyboard_mouse": "Keyboard & Mouse",
   "input.splitscreen-lan.gamepad_sdl": "Controller (SDL)",
-  "input.splitscreen-lan.unassigned": "Unassigned"
+  "input.splitscreen-lan.unassigned": "Unassigned",
+  "prompt.splitscreen-lan.join_title": "Join with %s?",
+  "prompt.splitscreen-lan.join_actions": "[X / A] Yes    [O / B] No",
+  "prompt.splitscreen-lan.joined": "%s joined with %s"
 }

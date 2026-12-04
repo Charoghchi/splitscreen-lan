@@ -206,6 +206,64 @@ public final class SdlGamepadManager {
         return Math.copySign(Math.min(1.0f, normalized), rawValue);
     }
 
+    public boolean isSouthPressed(int deviceIndex) {
+        return isStandardOrGenericButtonPressed(deviceIndex, SDL_GAMEPAD_BUTTON_SOUTH, 0);
+    }
+
+    public boolean isEastPressed(int deviceIndex) {
+        return isStandardOrGenericButtonPressed(deviceIndex, SDL_GAMEPAD_BUTTON_EAST, 1);
+    }
+
+    public boolean isAnyButtonPressed(int deviceIndex) {
+        if (!initialized) {
+            initialize();
+        }
+        if (deviceIndex < 0 || deviceIndex >= connectedGamepads.size()) {
+            return false;
+        }
+        ConnectedGamepad pad = connectedGamepads.get(deviceIndex);
+        if (pad.isStandardGamepad()) {
+            long handle = openGamepadHandles.getOrDefault(pad.instanceId(), 0L);
+            if (handle == 0L) {
+                return false;
+            }
+            for (int b = 0; b <= 10; b++) {
+                if (readGamepadButton(handle, b)) {
+                    return true;
+                }
+            }
+            return false;
+        } else {
+            long handle = openJoystickHandles.getOrDefault(pad.instanceId(), 0L);
+            if (handle == 0L) {
+                return false;
+            }
+            for (int b = 0; b <= 11; b++) {
+                if (readJoystickButton(handle, b)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private boolean isStandardOrGenericButtonPressed(int deviceIndex, int standardBtn, int genericBtn) {
+        if (!initialized) {
+            initialize();
+        }
+        if (deviceIndex < 0 || deviceIndex >= connectedGamepads.size()) {
+            return false;
+        }
+        ConnectedGamepad pad = connectedGamepads.get(deviceIndex);
+        if (pad.isStandardGamepad()) {
+            long handle = openGamepadHandles.getOrDefault(pad.instanceId(), 0L);
+            return handle != 0L && readGamepadButton(handle, standardBtn);
+        } else {
+            long handle = openJoystickHandles.getOrDefault(pad.instanceId(), 0L);
+            return handle != 0L && readJoystickButton(handle, genericBtn);
+        }
+    }
+
     public void pollDevice(int deviceIndex, float deadzone, float sensitivity, boolean invertY, InputState targetState) {
         if (!initialized) {
             initialize();
