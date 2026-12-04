@@ -5,6 +5,7 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.client.gui.SplitscreenConfigScreen;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.input.GamepadInputApplier;
+import com.splitscreenlan.session.InProcessPlayerController;
 import com.splitscreenlan.viewport.LayoutMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -88,6 +89,7 @@ public final class SplitscreenKeybinds {
         GamepadInputApplier.applyToActiveSlot(client, SplitscreenLanClient.getInputRouter());
         ControllerJoinPromptManager.tick(client);
         SplitscreenLanClient.getSessionManager().getInProcessSessionManager().tickAll();
+        InProcessPlayerController.tickAll(client);
         SplitscreenLanClient.getSessionManager().getLanBridge().tick(client);
 
         var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();

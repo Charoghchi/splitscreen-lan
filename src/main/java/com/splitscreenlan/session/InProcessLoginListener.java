@@ -14,6 +14,8 @@ import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurati
 import net.minecraft.network.protocol.configuration.ServerboundSelectKnownPacks;
 import net.minecraft.network.protocol.cookie.ClientboundCookieRequestPacket;
 import net.minecraft.network.protocol.cookie.ServerboundCookieResponsePacket;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.GameProtocols;
 import net.minecraft.network.protocol.login.ClientLoginPacketListener;
 import net.minecraft.network.protocol.login.ClientboundCustomQueryPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
@@ -93,12 +95,45 @@ public final class InProcessLoginListener {
                                     username
                             );
                             connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
+                            connection.setupOutboundProtocol(GameProtocols.SERVERBOUND);
+                            connection.setupInboundProtocol(
+                                    GameProtocols.CLIENTBOUND,
+                                    createPlayListener(connection, username)
+                            );
                         } else if (pkt instanceof ClientboundKeepAlivePacket keepAlive) {
                             connection.send(new ServerboundKeepAlivePacket(keepAlive.getId()));
                         } else if (pkt instanceof ClientboundPingPacket ping) {
                             connection.send(new ServerboundPongPacket(ping.getId()));
                         } else if (pkt instanceof ClientboundCookieRequestPacket cookie) {
                             connection.send(new ServerboundCookieResponsePacket(cookie.key(), null));
+                        }
+                    }
+                    return defaultReturn(method.getReturnType());
+                }
+        );
+    }
+
+    private static ClientGamePacketListener createPlayListener(Connection connection, String username) {
+        return (ClientGamePacketListener) Proxy.newProxyInstance(
+                ClientGamePacketListener.class.getClassLoader(),
+                new Class<?>[]{ClientGamePacketListener.class},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("isAcceptingMessages".equals(name)) {
+                        return connection.isConnected();
+                    }
+                    if ("protocol".equals(name)) {
+                        return GameProtocols.CLIENTBOUND.id();
+                    }
+                    if ("flow".equals(name)) {
+                        return GameProtocols.CLIENTBOUND.flow();
+                    }
+                    if (args != null && args.length == 1 && args[0] != null) {
+                        Object pkt = args[0];
+                        if (pkt instanceof ClientboundKeepAlivePacket keepAlive) {
+                            connection.send(new ServerboundKeepAlivePacket(keepAlive.getId()));
+                        } else if (pkt instanceof ClientboundPingPacket ping) {
+                            connection.send(new ServerboundPongPacket(ping.getId()));
                         }
                     }
                     return defaultReturn(method.getReturnType());
