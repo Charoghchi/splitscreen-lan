@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * inside the single Minecraft window while always restoring full framebuffer state for other mods.
  */
 @Mixin(GameRenderer.class)
-public final class GameRendererMixin {
+public abstract class GameRendererMixin {
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void splitscreen$beforeRenderLevel(DeltaTracker deltaTracker, CallbackInfo ci) {
