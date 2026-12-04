@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 
 import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -35,10 +36,17 @@ public final class InProcessServerConnector {
         try {
             SocketAddress localAddress = server.getConnection().startMemoryChannel();
             Connection connection = Connection.connectToLocalServer(localAddress);
+            UUID uuid = offlineUuidFor(username);
+            connection.initiateServerboundPlayConnection(
+                    "127.0.0.1",
+                    0,
+                    new InProcessLoginListener(connection, username)
+            );
+            connection.send(new ServerboundHelloPacket(username, uuid));
             SplitscreenLanClient.LOGGER.info(
-                    "Opened in-memory Netty local channel for split-screen player '{}' (uuid={}).",
+                    "Sent Handshake + Login for in-process split-screen player '{}' (uuid={}).",
                     username,
-                    offlineUuidFor(username)
+                    uuid
             );
             return connection;
         } catch (Throwable t) {

@@ -60,4 +60,13 @@ public final class InProcessSessionManager {
     public int getActivePlayerCount() {
         return Math.max(1, Math.min(SplitscreenConfig.MAX_PLAYERS, sessions.size() + 1));
     }
+
+    public void tickAll() {
+        for (InProcessPlayerSession session : sessions) {
+            Connection conn = session.getLocalConnection();
+            if (conn != null && conn.isConnected()) {
+                conn.tick();
+            }
+        }
+    }
 }
