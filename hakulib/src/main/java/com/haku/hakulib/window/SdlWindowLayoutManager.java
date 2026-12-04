@@ -19,9 +19,13 @@ public final class SdlWindowLayoutManager {
     private Method mSetWindowBordered;
     private Method mSetWindowPosition;
     private Method mSetWindowSize;
+    private Method mGetWindowPosition;
+    private Method mGetWindowSize;
     private Method mGetPrimaryDisplay;
     private Method mGetDisplayUsableBounds;
     private Class<?> cSdlRect;
+
+    private int[] savedBounds = null;
 
     public void initialize() {
         if (initialized) {
@@ -33,6 +37,11 @@ public final class SdlWindowLayoutManager {
             mSetWindowBordered = sdlVideo.getMethod("SDL_SetWindowBordered", long.class, boolean.class);
             mSetWindowPosition = sdlVideo.getMethod("SDL_SetWindowPosition", long.class, int.class, int.class);
             mSetWindowSize = sdlVideo.getMethod("SDL_SetWindowSize", long.class, int.class, int.class);
+            try {
+                mGetWindowPosition = sdlVideo.getMethod("SDL_GetWindowPosition", long.class, int[].class, int[].class);
+                mGetWindowSize = sdlVideo.getMethod("SDL_GetWindowSize", long.class, int[].class, int[].class);
+            } catch (Throwable ignored) {
+            }
             sdlVideoAvailable = true;
 
             try {
@@ -92,6 +101,17 @@ public final class SdlWindowLayoutManager {
             return false;
         }
         try {
+            if (savedBounds == null && mGetWindowPosition != null && mGetWindowSize != null) {
+                int[] px = new int[1];
+                int[] py = new int[1];
+                int[] pw = new int[1];
+                int[] ph = new int[1];
+                mGetWindowPosition.invoke(null, sdlWindowHandle, px, py);
+                mGetWindowSize.invoke(null, sdlWindowHandle, pw, ph);
+                if (pw[0] > 0 && ph[0] > 0) {
+                    savedBounds = new int[]{px[0], py[0], pw[0], ph[0]};
+                }
+            }
             mSetWindowBordered.invoke(null, sdlWindowHandle, !borderless);
             mSetWindowPosition.invoke(null, sdlWindowHandle, rect.x(), rect.y());
             mSetWindowSize.invoke(null, sdlWindowHandle, rect.width(), rect.height());
@@ -103,7 +123,7 @@ public final class SdlWindowLayoutManager {
     }
 
     /**
-     * Restores standard window decorations when split-screen is disabled.
+     * Restores standard window decorations and original pre-splitscreen bounds when split-screen is disabled.
      */
     public void restoreBorderedWindow(long sdlWindowHandle) {
         if (!initialized) {
@@ -114,6 +134,11 @@ public final class SdlWindowLayoutManager {
         }
         try {
             mSetWindowBordered.invoke(null, sdlWindowHandle, true);
+            if (savedBounds != null) {
+                mSetWindowPosition.invoke(null, sdlWindowHandle, savedBounds[0], savedBounds[1]);
+                mSetWindowSize.invoke(null, sdlWindowHandle, savedBounds[2], savedBounds[3]);
+                savedBounds = null;
+            }
         } catch (Throwable ignored) {
         }
     }
