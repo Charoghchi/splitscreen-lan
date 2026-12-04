@@ -4,7 +4,6 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
-import com.splitscreenlan.session.SplitscreenInstanceLauncher;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -89,8 +88,10 @@ public final class JoinPlayerNameScreen extends Screen {
         profile.setSdlDeviceIndex(sdlDeviceIndex);
         SplitscreenLanClient.getConfigManager().save();
 
-        int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
-        SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
+        // Register player inside the SINGLE Minecraft process & window (no 2nd client launched)
+        SplitscreenLanClient.getSessionManager()
+                .getInProcessSessionManager()
+                .addPlayer(targetSlot, chosenName, profile);
 
         if (this.minecraft != null) {
             if (this.minecraft.player != null) {
