@@ -3,15 +3,13 @@ package com.splitscreenlan.session;
 import com.splitscreenlan.SplitscreenLanClient;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
-import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import net.minecraft.network.protocol.configuration.ClientConfigurationPacketListener;
 import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
-import net.minecraft.network.protocol.configuration.ClientboundKeepAlivePacket;
-import net.minecraft.network.protocol.configuration.ClientboundPingPacket;
-import net.minecraft.network.protocol.configuration.ClientboundRegistryDataPacket;
-import net.minecraft.network.protocol.configuration.ClientboundResetChatPacket;
 import net.minecraft.network.protocol.configuration.ClientboundSelectKnownPacks;
-import net.minecraft.network.protocol.configuration.ClientboundUpdateEnabledFeaturesPacket;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
 import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
 import net.minecraft.network.protocol.configuration.ServerboundSelectKnownPacks;
@@ -25,19 +23,8 @@ import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.ServerboundCustomQueryAnswerPacket;
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
-import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
-import net.minecraft.network.protocol.common.ServerboundPongPacket;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.ClientboundResourcePackPopPacket;
-import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
-import net.minecraft.network.protocol.common.ClientboundServerLinksPacket;
-import net.minecraft.network.protocol.common.ClientboundStoreCookiePacket;
-import net.minecraft.network.protocol.common.ClientboundTransferPacket;
-import net.minecraft.network.protocol.common.ClientboundUpdateTagsPacket;
-import net.minecraft.network.protocol.common.ClientboundClearDialogPacket;
-import net.minecraft.network.protocol.common.ClientboundShowDialogPacket;
-import net.minecraft.network.protocol.common.ClientboundCustomReportDetailsPacket;
 
+import java.lang.reflect.Proxy;
 import java.util.Collections;
 
 /**
@@ -66,7 +53,7 @@ public final class InProcessLoginListener implements ClientLoginPacketListener {
         connection.send(ServerboundLoginAcknowledgedPacket.INSTANCE);
         connection.setupInboundProtocol(
                 ConfigurationProtocols.CLIENTBOUND,
-                new InProcessConfigurationListener(connection, username)
+                createConfigurationListener(connection, username)
         );
     }
 
@@ -100,106 +87,48 @@ public final class InProcessLoginListener implements ClientLoginPacketListener {
         return connection.isConnected();
     }
 
-    private static final class InProcessConfigurationListener implements ClientConfigurationPacketListener {
-        private final Connection connection;
-        private final String username;
-
-        private InProcessConfigurationListener(Connection connection, String username) {
-            this.connection = connection;
-            this.username = username;
-        }
-
-        @Override
-        public void handleSelectKnownPacks(ClientboundSelectKnownPacks packet) {
-            connection.send(new ServerboundSelectKnownPacks(Collections.emptyList()));
-        }
-
-        @Override
-        public void handleConfigurationFinished(ClientboundFinishConfigurationPacket packet) {
-            SplitscreenLanClient.LOGGER.info("In-process player '{}' finished configuration and is entering world!", username);
-            connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
-        }
-
-        @Override
-        public void handleKeepAlive(ClientboundKeepAlivePacket packet) {
-            connection.send(new ServerboundKeepAlivePacket(packet.getId()));
-        }
-
-        @Override
-        public void handlePing(ClientboundPingPacket packet) {
-            connection.send(new ServerboundPongPacket(packet.getId()));
-        }
-
-        @Override
-        public void handleRegistryData(ClientboundRegistryDataPacket packet) {
-        }
-
-        @Override
-        public void handleEnabledFeatures(ClientboundUpdateEnabledFeaturesPacket packet) {
-        }
-
-        @Override
-        public void handleResetChat(ClientboundResetChatPacket packet) {
-        }
-
-        @Override
-        public void handleCustomPayload(ClientboundCustomPayloadPacket packet) {
-        }
-
-        @Override
-        public void handleDisconnect(ClientboundDisconnectPacket packet) {
-            connection.disconnect(packet.reason());
-        }
-
-        @Override
-        public void handleResourcePackPush(ClientboundResourcePackPushPacket packet) {
-        }
-
-        @Override
-        public void handleResourcePackPop(ClientboundResourcePackPopPacket packet) {
-        }
-
-        @Override
-        public void handleUpdateTags(ClientboundUpdateTagsPacket packet) {
-        }
-
-        @Override
-        public void handleStoreCookie(ClientboundStoreCookiePacket packet) {
-        }
-
-        @Override
-        public void handleTransfer(ClientboundTransferPacket packet) {
-        }
-
-        @Override
-        public void handleCustomReportDetails(ClientboundCustomReportDetailsPacket packet) {
-        }
-
-        @Override
-        public void handleServerLinks(ClientboundServerLinksPacket packet) {
-        }
-
-        @Override
-        public void handleClearDialog(ClientboundClearDialogPacket packet) {
-        }
-
-        @Override
-        public void handleShowDialog(ClientboundShowDialogPacket packet) {
-        }
-
-        @Override
-        public void handleCookieRequest(ClientboundCookieRequestPacket packet) {
-            connection.send(new ServerboundCookieResponsePacket(packet.key(), null));
-        }
-
-        @Override
-        public void onDisconnect(DisconnectionDetails details) {
-            SplitscreenLanClient.LOGGER.info("In-process player '{}' left during config: {}", username, details.reason().getString());
-        }
-
-        @Override
-        public boolean isAcceptingMessages() {
-            return connection.isConnected();
-        }
+    private static ClientConfigurationPacketListener createConfigurationListener(Connection connection, String username) {
+        return (ClientConfigurationPacketListener) Proxy.newProxyInstance(
+                ClientConfigurationPacketListener.class.getClassLoader(),
+                new Class<?>[]{ClientConfigurationPacketListener.class},
+                (proxy, method, args) -> {
+                    String name = method.getName();
+                    if ("isAcceptingMessages".equals(name)) {
+                        return connection.isConnected();
+                    }
+                    if ("protocol".equals(name)) {
+                        return ConfigurationProtocols.CLIENTBOUND.id();
+                    }
+                    if ("flow".equals(name)) {
+                        return ConfigurationProtocols.CLIENTBOUND.flow();
+                    }
+                    if (args != null && args.length == 1 && args[0] != null) {
+                        Object pkt = args[0];
+                        if (pkt instanceof ClientboundSelectKnownPacks) {
+                            connection.send(new ServerboundSelectKnownPacks(Collections.emptyList()));
+                        } else if (pkt instanceof ClientboundFinishConfigurationPacket) {
+                            SplitscreenLanClient.LOGGER.info(
+                                    "In-process player '{}' finished configuration and is entering world!",
+                                    username
+                            );
+                            connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
+                        } else if (pkt instanceof ClientboundKeepAlivePacket keepAlive) {
+                            connection.send(new ServerboundKeepAlivePacket(keepAlive.getId()));
+                        } else if (pkt instanceof ClientboundPingPacket ping) {
+                            connection.send(new ServerboundPongPacket(ping.getId()));
+                        } else if (pkt instanceof ClientboundCookieRequestPacket cookie) {
+                            connection.send(new ServerboundCookieResponsePacket(cookie.key(), null));
+                        }
+                    }
+                    Class<?> ret = method.getReturnType();
+                    if (ret == boolean.class) {
+                        return false;
+                    }
+                    if (ret == int.class) {
+                        return 0;
+                    }
+                    return null;
+                }
+        );
     }
 }
