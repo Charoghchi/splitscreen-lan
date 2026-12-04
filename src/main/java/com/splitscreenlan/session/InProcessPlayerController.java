@@ -79,7 +79,8 @@ public final class InProcessPlayerController {
 
                 // 4. Jump when on ground
                 if (jump && player.onGround()) {
-                    player.jumpFromGround();
+                    Vec3 vel = player.getDeltaMovement();
+                    player.setDeltaMovement(vel.x, 0.42, vel.z);
                     player.hurtMarked = true;
                 }
             });
