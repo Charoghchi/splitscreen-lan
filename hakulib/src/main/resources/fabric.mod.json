@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "hakulib",
+  "version": "${version}",
+  "name": "HakuLib",
+  "description": "Shared Fabric 26.3 library by Haku providing universal SDL3 controller support (standard gamepads + generic joysticks), JSON config utilities, and viewport math helpers.",
+  "authors": [
+    "Haku (Charoghchi)"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Charoghchi/splitscreen-lan",
+    "sources": "https://github.com/Charoghchi/splitscreen-lan"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.haku.hakulib.HakuLib"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}

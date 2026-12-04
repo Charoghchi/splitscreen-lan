@@ -1,7 +1,6 @@
-package com.splitscreenlan.input;
+package com.haku.hakulib.input;
 
-import com.splitscreenlan.SplitscreenLanClient;
-import com.splitscreenlan.config.PlayerInputProfile;
+import com.haku.hakulib.HakuLib;
 
 import java.lang.reflect.Method;
 import java.nio.IntBuffer;
@@ -14,20 +13,17 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Universal SDL3 controller manager for Minecraft 26.3+.
+ * Universal SDL3 controller manager in HakuLib for Minecraft 26.3+.
  * Supports BOTH standard SDL3 Gamepads (Xbox, PlayStation DualShock/DualSense, Nintendo Switch,
  * Steam, 8BitDo, Logitech, etc.) AND generic/DirectInput USB/Bluetooth Joysticks via SDLJoystick fallback.
- * Uses safe reflection against LWJGL SDL3 so it never crashes on any platform or modpack.
  */
 public final class SdlGamepadManager {
     public record ConnectedGamepad(int index, int instanceId, String name, boolean isStandardGamepad) {
     }
 
-    // SDL3 subsystem init flags
     private static final int SDL_INIT_JOYSTICK = 0x00000200;
     private static final int SDL_INIT_GAMEPAD = 0x00002000;
 
-    // Standard SDL3 Gamepad Axis / Button constants
     private static final int SDL_GAMEPAD_AXIS_LEFTX = 0;
     private static final int SDL_GAMEPAD_AXIS_LEFTY = 1;
     private static final int SDL_GAMEPAD_AXIS_RIGHTX = 2;
@@ -35,10 +31,10 @@ public final class SdlGamepadManager {
     private static final int SDL_GAMEPAD_AXIS_LEFT_TRIGGER = 4;
     private static final int SDL_GAMEPAD_AXIS_RIGHT_TRIGGER = 5;
 
-    private static final int SDL_GAMEPAD_BUTTON_SOUTH = 0; // A / Cross
-    private static final int SDL_GAMEPAD_BUTTON_EAST = 1;  // B / Circle
-    private static final int SDL_GAMEPAD_BUTTON_WEST = 2;  // X / Square
-    private static final int SDL_GAMEPAD_BUTTON_NORTH = 3; // Y / Triangle
+    private static final int SDL_GAMEPAD_BUTTON_SOUTH = 0;
+    private static final int SDL_GAMEPAD_BUTTON_EAST = 1;
+    private static final int SDL_GAMEPAD_BUTTON_WEST = 2;
+    private static final int SDL_GAMEPAD_BUTTON_NORTH = 3;
     private static final int SDL_GAMEPAD_BUTTON_LEFT_STICK = 7;
     private static final int SDL_GAMEPAD_BUTTON_LEFT_SHOULDER = 9;
     private static final int SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER = 10;
@@ -51,7 +47,6 @@ public final class SdlGamepadManager {
     private boolean sdlGamepadAvailable = false;
     private boolean sdlJoystickAvailable = false;
 
-    // SDLGamepad reflection handles
     private Method mGetGamepads;
     private Method mOpenGamepad;
     private Method mGetGamepadName;
@@ -59,7 +54,6 @@ public final class SdlGamepadManager {
     private Method mGetGamepadButton;
     private Method mUpdateGamepads;
 
-    // SDLJoystick reflection handles (for generic / DirectInput / non-standard controllers)
     private Method mGetJoysticks;
     private Method mOpenJoystick;
     private Method mGetJoystickName;
@@ -73,16 +67,14 @@ public final class SdlGamepadManager {
         }
         initialized = true;
 
-        // Ensure SDL3 Gamepad & Joystick subsystems are initialized
         try {
             Class<?> sdlInit = Class.forName("org.lwjgl.sdl.SDLInit");
             Method mInitSubSystem = sdlInit.getMethod("SDL_InitSubSystem", int.class);
             mInitSubSystem.invoke(null, SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.debug("SDL_InitSubSystem skipped: {}", t.getClass().getSimpleName());
+            HakuLib.LOGGER.debug("SDL_InitSubSystem skipped: {}", t.getClass().getSimpleName());
         }
 
-        // Bind SDLGamepad (Xbox, PlayStation, Switch, 8BitDo, etc.)
         try {
             Class<?> sdlGamepad = Class.forName("org.lwjgl.sdl.SDLGamepad");
             mGetGamepads = sdlGamepad.getMethod("SDL_GetGamepads");
@@ -94,10 +86,8 @@ public final class SdlGamepadManager {
             sdlGamepadAvailable = true;
         } catch (Throwable t) {
             sdlGamepadAvailable = false;
-            SplitscreenLanClient.LOGGER.debug("SDLGamepad bindings unavailable: {}", t.getClass().getSimpleName());
         }
 
-        // Bind SDLJoystick (generic USB, DirectInput, PS2/PS3 adapters, arcade sticks)
         try {
             Class<?> sdlJoystick = Class.forName("org.lwjgl.sdl.SDLJoystick");
             mGetJoysticks = sdlJoystick.getMethod("SDL_GetJoysticks");
@@ -109,27 +99,22 @@ public final class SdlGamepadManager {
             sdlJoystickAvailable = true;
         } catch (Throwable t) {
             sdlJoystickAvailable = false;
-            SplitscreenLanClient.LOGGER.debug("SDLJoystick bindings unavailable: {}", t.getClass().getSimpleName());
         }
 
         refreshDevices();
-        SplitscreenLanClient.LOGGER.info(
-                "Universal SDL3 Controller Manager ready (gamepad={}, joystick={}, detected={}).",
+        HakuLib.LOGGER.info(
+                "HakuLib SDL3 Controller Manager ready (gamepad={}, joystick={}, detected={}).",
                 sdlGamepadAvailable,
                 sdlJoystickAvailable,
                 connectedGamepads.size()
         );
     }
 
-    /**
-     * Refreshes the list of ALL connected controllers (standard SDL3 gamepads + generic joysticks).
-     */
     public void refreshDevices() {
         connectedGamepads.clear();
         Set<Integer> seenInstanceIds = new HashSet<>();
         int slot = 0;
 
-        // 1. Standard SDL3 Gamepads
         if (sdlGamepadAvailable) {
             try {
                 mUpdateGamepads.invoke(null);
@@ -145,11 +130,10 @@ public final class SdlGamepadManager {
                     }
                 }
             } catch (Throwable t) {
-                SplitscreenLanClient.LOGGER.debug("SDLGamepad enumeration error: {}", t.getMessage());
+                HakuLib.LOGGER.debug("SDLGamepad enumeration error: {}", t.getMessage());
             }
         }
 
-        // 2. Generic / Non-Standard Joysticks not already claimed by SDLGamepad
         if (sdlJoystickAvailable) {
             try {
                 mUpdateJoysticks.invoke(null);
@@ -168,7 +152,7 @@ public final class SdlGamepadManager {
                     }
                 }
             } catch (Throwable t) {
-                SplitscreenLanClient.LOGGER.debug("SDLJoystick enumeration error: {}", t.getMessage());
+                HakuLib.LOGGER.debug("SDLJoystick enumeration error: {}", t.getMessage());
             }
         }
     }
@@ -222,14 +206,10 @@ public final class SdlGamepadManager {
         return Math.copySign(Math.min(1.0f, normalized), rawValue);
     }
 
-    /**
-     * Polls the controller (standard gamepad or generic joystick) assigned to the player profile.
-     */
-    public void pollForPlayer(PlayerInputProfile profile, InputState targetState) {
+    public void pollDevice(int deviceIndex, float deadzone, float sensitivity, boolean invertY, InputState targetState) {
         if (!initialized) {
             initialize();
         }
-        int deviceIndex = profile.getSdlDeviceIndex();
         if (deviceIndex < 0 || deviceIndex >= connectedGamepads.size()) {
             targetState.clearAll();
             return;
@@ -237,21 +217,18 @@ public final class SdlGamepadManager {
 
         ConnectedGamepad pad = connectedGamepads.get(deviceIndex);
         if (pad.isStandardGamepad()) {
-            pollStandardGamepad(pad, profile, targetState);
+            pollStandardGamepad(pad, deadzone, sensitivity, invertY, targetState);
         } else {
-            pollGenericJoystick(pad, profile, targetState);
+            pollGenericJoystick(pad, deadzone, sensitivity, invertY, targetState);
         }
     }
 
-    private void pollStandardGamepad(ConnectedGamepad pad, PlayerInputProfile profile, InputState targetState) {
+    private void pollStandardGamepad(ConnectedGamepad pad, float dz, float sens, boolean invertY, InputState targetState) {
         long handle = openGamepadHandles.getOrDefault(pad.instanceId(), 0L);
         if (handle == 0L) {
             targetState.clearAll();
             return;
         }
-
-        float dz = profile.getDeadzone();
-        float sens = profile.getLookSensitivity();
 
         float lx = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_LEFTX), dz);
         float ly = applyDeadzone(readGamepadAxis(handle, SDL_GAMEPAD_AXIS_LEFTY), dz);
@@ -261,7 +238,7 @@ public final class SdlGamepadManager {
         targetState.moveStrafe = -lx;
         targetState.moveForward = -ly;
         targetState.lookDeltaX = rx * sens * 8.0f;
-        targetState.lookDeltaY = (profile.isInvertY() ? -ry : ry) * sens * 8.0f;
+        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 8.0f;
 
         targetState.jump = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_SOUTH);
         targetState.sneak = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_EAST);
@@ -282,17 +259,13 @@ public final class SdlGamepadManager {
         targetState.hotbarDelta = hotbar;
     }
 
-    private void pollGenericJoystick(ConnectedGamepad pad, PlayerInputProfile profile, InputState targetState) {
+    private void pollGenericJoystick(ConnectedGamepad pad, float dz, float sens, boolean invertY, InputState targetState) {
         long handle = openJoystickHandles.getOrDefault(pad.instanceId(), 0L);
         if (handle == 0L) {
             targetState.clearAll();
             return;
         }
 
-        float dz = profile.getDeadzone();
-        float sens = profile.getLookSensitivity();
-
-        // Standard DirectInput / Generic USB layout: axes 0,1 = Left Stick, axes 2,3 = Right Stick
         float lx = applyDeadzone(readJoystickAxis(handle, 0), dz);
         float ly = applyDeadzone(readJoystickAxis(handle, 1), dz);
         float rx = applyDeadzone(readJoystickAxis(handle, 2), dz);
@@ -301,9 +274,8 @@ public final class SdlGamepadManager {
         targetState.moveStrafe = -lx;
         targetState.moveForward = -ly;
         targetState.lookDeltaX = rx * sens * 8.0f;
-        targetState.lookDeltaY = (profile.isInvertY() ? -ry : ry) * sens * 8.0f;
+        targetState.lookDeltaY = (invertY ? -ry : ry) * sens * 8.0f;
 
-        // Generic button mapping (0=Jump, 1=Sneak, 2=Swap, 3=Inventory, 4=LB, 5=RB, 6=Use, 7=Attack, 10=Sprint)
         targetState.jump = readJoystickButton(handle, 0);
         targetState.sneak = readJoystickButton(handle, 1);
         targetState.swapOffhand = readJoystickButton(handle, 2);

@@ -1,9 +1,9 @@
 package com.splitscreenlan.client.render;
 
+import com.haku.hakulib.viewport.ViewportRect;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
-import com.splitscreenlan.viewport.ViewportRect;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;

@@ -1,8 +1,7 @@
-package com.splitscreenlan.input;
+package com.haku.hakulib.input;
 
 /**
- * Normalized per-player input snapshot for a single tick/frame.
- * Populated either from Keyboard/Mouse or from an SDL Gamepad/Controller.
+ * Normalized input snapshot for a single player/device tick.
  */
 public final class InputState {
     public float moveForward;

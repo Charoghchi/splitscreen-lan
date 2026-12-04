@@ -1,5 +1,6 @@
 package com.splitscreenlan.viewport;
 
+import com.haku.hakulib.viewport.ViewportRect;
 import com.splitscreenlan.config.SplitscreenConfig;
 
 import java.util.ArrayList;

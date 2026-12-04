@@ -1,10 +1,10 @@
 package com.splitscreenlan.client.gui;
 
+import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
-import com.splitscreenlan.input.SdlGamepadManager;
 import com.splitscreenlan.viewport.LayoutMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;

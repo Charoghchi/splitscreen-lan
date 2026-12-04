@@ -1,5 +1,6 @@
 package com.splitscreenlan.input;
 
+import com.haku.hakulib.input.InputState;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;

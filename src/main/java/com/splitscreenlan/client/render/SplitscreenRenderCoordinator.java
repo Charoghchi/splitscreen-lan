@@ -1,9 +1,9 @@
 package com.splitscreenlan.client.render;
 
+import com.haku.hakulib.viewport.ViewportRect;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.viewport.ViewportManager;
-import com.splitscreenlan.viewport.ViewportRect;
 import net.minecraft.client.Minecraft;
 
 import java.util.List;
