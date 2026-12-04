@@ -87,8 +87,10 @@ public final class SplitscreenConfigScreen extends Screen {
         ).bounds(centerX - buttonWidth / 2 + halfWidth + 6, y, halfWidth, buttonHeight).build());
         y += spacing + 6;
 
-        // 5. Per-Player Input Device selectors (Players 1..N)
+        // 5. Per-Player Input Device selectors (Players 1..N) + Configure button
         int playerCount = config.getPlayerCount();
+        int configBtnWidth = 54;
+        int mainBtnWidth = buttonWidth - configBtnWidth - 4;
         for (int i = 0; i < playerCount; i++) {
             final int playerIdx = i;
             PlayerInputProfile profile = config.getProfile(playerIdx);
@@ -99,7 +101,16 @@ public final class SplitscreenConfigScreen extends Screen {
                         profile.setDeviceType(nextType);
                         btn.setMessage(playerInputLabel(playerIdx, nextType));
                     }
-            ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
+            ).bounds(centerX - buttonWidth / 2, y, mainBtnWidth, buttonHeight).build());
+
+            addRenderableWidget(Button.builder(
+                    Component.literal("Edit..."),
+                    btn -> {
+                        if (this.minecraft != null) {
+                            this.minecraft.gui.setScreen(new PlayerInputConfigScreen(this, profile));
+                        }
+                    }
+            ).bounds(centerX - buttonWidth / 2 + mainBtnWidth + 4, y, configBtnWidth, buttonHeight).build());
             y += spacing;
         }
 
