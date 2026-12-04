@@ -152,7 +152,11 @@ public final class InProcessLoginListener {
                                 new Class<?>[]{ctxType},
                                 (p, meth, a) -> defaultReturn(meth.getReturnType())
                         )
-                        : (GameProtocols.Context) () -> false;
+                        : Proxy.newProxyInstance(
+                                GameProtocols.Context.class.getClassLoader(),
+                                new Class<?>[]{GameProtocols.Context.class},
+                                (p, meth, a) -> defaultReturn(meth.getReturnType())
+                        );
                 return m.invoke(template, decorator, ctx);
             }
         }
