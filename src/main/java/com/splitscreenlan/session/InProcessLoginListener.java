@@ -102,7 +102,7 @@ public final class InProcessLoginListener {
                             );
                             connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
                             var decorator = RegistryFriendlyByteBuf.decorator(registryAccess);
-                            var serverboundPlay = GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator);
+                            var serverboundPlay = GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator, () -> false);
                             var clientboundPlay = GameProtocols.CLIENTBOUND_TEMPLATE.bind(decorator);
                             connection.setupOutboundProtocol(serverboundPlay);
                             connection.setupInboundProtocol(
