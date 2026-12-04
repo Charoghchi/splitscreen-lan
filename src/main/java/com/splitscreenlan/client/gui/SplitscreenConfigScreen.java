@@ -4,6 +4,7 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.input.SdlGamepadManager;
 import com.splitscreenlan.viewport.LayoutMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -11,9 +12,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * In-game configuration screen for Splitscreen LAN.
- * Targets Minecraft 26.3 render-state extractor pipeline (GuiGraphicsExtractor / extractRenderState).
+ * Compact, vanilla-style configuration screen for Splitscreen LAN.
+ * Only lists actually detected input devices (Keyboard & Mouse + connected SDL controllers).
  */
 public final class SplitscreenConfigScreen extends Screen {
     private final Screen parent;
@@ -27,23 +31,27 @@ public final class SplitscreenConfigScreen extends Screen {
 
     @Override
     protected void init() {
-        int centerX = this.width / 2;
-        int y = 36;
-        int buttonWidth = 220;
-        int buttonHeight = 20;
-        int spacing = 24;
+        SdlGamepadManager gamepadManager = SplitscreenLanClient.getInputRouter().getSdlGamepadManager();
+        gamepadManager.refreshDevices();
 
-        // 1. Toggle Splitscreen
+        int centerX = this.width / 2;
+        int colW = 150;
+        int gap = 8;
+        int leftX = centerX - colW - gap / 2;
+        int rightX = centerX + gap / 2;
+        int rowH = 20;
+        int stepY = 24;
+        int y = 34;
+
+        // Row 1: Splitscreen ON/OFF | Players 2..4
         addRenderableWidget(Button.builder(
                 Component.literal("Splitscreen: " + (config.isSplitscreenEnabled() ? "ON" : "OFF")),
                 btn -> {
                     config.setSplitscreenEnabled(!config.isSplitscreenEnabled());
                     btn.setMessage(Component.literal("Splitscreen: " + (config.isSplitscreenEnabled() ? "ON" : "OFF")));
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-        y += spacing;
+        ).bounds(leftX, y, colW, rowH).build());
 
-        // 2. Player Count (2..4)
         addRenderableWidget(Button.builder(
                 Component.translatable("option.splitscreen-lan.player_count", config.getPlayerCount()),
                 btn -> {
@@ -54,10 +62,10 @@ public final class SplitscreenConfigScreen extends Screen {
                     config.setPlayerCount(next);
                     rebuildWidgets();
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-        y += spacing;
+        ).bounds(rightX, y, colW, rowH).build());
+        y += stepY;
 
-        // 3. Layout Mode
+        // Row 2: Layout | Aspect Ratio Fix
         addRenderableWidget(Button.builder(
                 layoutLabel(config.getLayoutMode()),
                 btn -> {
@@ -65,60 +73,116 @@ public final class SplitscreenConfigScreen extends Screen {
                     config.setLayoutMode(next);
                     btn.setMessage(layoutLabel(next));
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-        y += spacing;
+        ).bounds(leftX, y, colW, rowH).build());
 
-        // 4. Aspect Ratio & Per-Viewport HUD toggles side by side
-        int halfWidth = (buttonWidth - 6) / 2;
         addRenderableWidget(Button.builder(
                 Component.literal("Aspect Fix: " + (config.isAspectRatioCorrection() ? "ON" : "OFF")),
                 btn -> {
                     config.setAspectRatioCorrection(!config.isAspectRatioCorrection());
                     btn.setMessage(Component.literal("Aspect Fix: " + (config.isAspectRatioCorrection() ? "ON" : "OFF")));
                 }
-        ).bounds(centerX - buttonWidth / 2, y, halfWidth, buttonHeight).build());
+        ).bounds(rightX, y, colW, rowH).build());
+        y += stepY;
 
+        // Row 3: Per-Viewport HUD | Refresh Detected Devices
         addRenderableWidget(Button.builder(
-                Component.literal("Per-HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")),
+                Component.literal("Viewport HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")),
                 btn -> {
                     config.setPerViewportHud(!config.isPerViewportHud());
-                    btn.setMessage(Component.literal("Per-HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")));
+                    btn.setMessage(Component.literal("Viewport HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")));
                 }
-        ).bounds(centerX - buttonWidth / 2 + halfWidth + 6, y, halfWidth, buttonHeight).build());
-        y += spacing + 6;
+        ).bounds(leftX, y, colW, rowH).build());
 
-        // 5. Per-Player Input Device selectors (Players 1..N) + Configure button
+        addRenderableWidget(Button.builder(
+                Component.literal("Refresh Devices (" + gamepadManager.getConnectedGamepads().size() + ")"),
+                btn -> {
+                    gamepadManager.refreshDevices();
+                    rebuildWidgets();
+                }
+        ).bounds(rightX, y, colW, rowH).build());
+        y += stepY + 8;
+
+        // Compact Per-Player Input rows (only real detected devices)
+        int fullW = colW * 2 + gap;
+        int editW = 54;
+        int deviceBtnW = fullW - editW - 4;
         int playerCount = config.getPlayerCount();
-        int configBtnWidth = 54;
-        int mainBtnWidth = buttonWidth - configBtnWidth - 4;
+
         for (int i = 0; i < playerCount; i++) {
             final int playerIdx = i;
             PlayerInputProfile profile = config.getProfile(playerIdx);
-            addRenderableWidget(Button.builder(
-                    playerInputLabel(playerIdx, profile.getDeviceType()),
-                    btn -> {
-                        InputDeviceType nextType = nextDeviceType(profile.getDeviceType());
-                        profile.setDeviceType(nextType);
-                        btn.setMessage(playerInputLabel(playerIdx, nextType));
-                    }
-            ).bounds(centerX - buttonWidth / 2, y, mainBtnWidth, buttonHeight).build());
 
             addRenderableWidget(Button.builder(
-                    Component.literal("Edit..."),
+                    playerDeviceLabel(playerIdx, profile, gamepadManager),
+                    btn -> {
+                        cycleDetectedDevice(profile, gamepadManager);
+                        btn.setMessage(playerDeviceLabel(playerIdx, profile, gamepadManager));
+                    }
+            ).bounds(leftX, y, deviceBtnW, rowH).build());
+
+            addRenderableWidget(Button.builder(
+                    Component.literal("Edit"),
                     btn -> {
                         if (this.minecraft != null) {
                             this.minecraft.gui.setScreen(new PlayerInputConfigScreen(this, profile));
                         }
                     }
-            ).bounds(centerX - buttonWidth / 2 + mainBtnWidth + 4, y, configBtnWidth, buttonHeight).build());
-            y += spacing;
+            ).bounds(leftX + deviceBtnW + 4, y, editW, rowH).build());
+            y += stepY;
         }
 
-        // Done / Save button
+        // Done
         addRenderableWidget(Button.builder(
                 CommonComponents.GUI_DONE,
                 btn -> onClose()
-        ).bounds(centerX - 100, this.height - 28, 200, buttonHeight).build());
+        ).bounds(centerX - 100, this.height - 28, 200, rowH).build());
+    }
+
+    public static List<DetectedOption> buildDetectedOptions(SdlGamepadManager manager) {
+        List<DetectedOption> options = new ArrayList<>();
+        options.add(new DetectedOption(InputDeviceType.KEYBOARD_MOUSE, -1, "Keyboard & Mouse"));
+        for (SdlGamepadManager.ConnectedGamepad pad : manager.getConnectedGamepads()) {
+            options.add(new DetectedOption(InputDeviceType.GAMEPAD_SDL, pad.index(), pad.name()));
+        }
+        options.add(new DetectedOption(InputDeviceType.UNASSIGNED, -1, "Off"));
+        return options;
+    }
+
+    public static void cycleDetectedDevice(PlayerInputProfile profile, SdlGamepadManager manager) {
+        List<DetectedOption> options = buildDetectedOptions(manager);
+        int currentIdx = 0;
+        for (int i = 0; i < options.size(); i++) {
+            DetectedOption opt = options.get(i);
+            if (opt.type() == profile.getDeviceType()
+                    && (opt.type() != InputDeviceType.GAMEPAD_SDL || opt.sdlIndex() == profile.getSdlDeviceIndex())) {
+                currentIdx = i;
+                break;
+            }
+        }
+        DetectedOption next = options.get((currentIdx + 1) % options.size());
+        profile.setDeviceType(next.type());
+        profile.setSdlDeviceIndex(next.sdlIndex());
+    }
+
+    public static Component playerDeviceLabel(int playerIndex, PlayerInputProfile profile, SdlGamepadManager manager) {
+        String deviceName = resolveActiveDeviceName(profile, manager);
+        return Component.literal("P" + (playerIndex + 1) + ": " + deviceName);
+    }
+
+    public static String resolveActiveDeviceName(PlayerInputProfile profile, SdlGamepadManager manager) {
+        if (profile.getDeviceType() == InputDeviceType.KEYBOARD_MOUSE) {
+            return "Keyboard & Mouse";
+        }
+        if (profile.getDeviceType() == InputDeviceType.GAMEPAD_SDL) {
+            int idx = profile.getSdlDeviceIndex();
+            List<SdlGamepadManager.ConnectedGamepad> pads = manager.getConnectedGamepads();
+            if (idx >= 0 && idx < pads.size()) {
+                return pads.get(idx).name();
+            }
+            // If previously assigned controller is disconnected, show as Off/Unassigned cleanly
+            return "Off";
+        }
+        return "Off";
     }
 
     private static Component layoutLabel(LayoutMode mode) {
@@ -126,19 +190,6 @@ public final class SplitscreenConfigScreen extends Screen {
                 "option.splitscreen-lan.layout",
                 Component.translatable(mode.getTranslationKey())
         );
-    }
-
-    private static Component playerInputLabel(int playerIndex, InputDeviceType type) {
-        return Component.translatable(
-                "option.splitscreen-lan.input_device",
-                playerIndex + 1,
-                Component.translatable(type.getTranslationKey())
-        );
-    }
-
-    private static InputDeviceType nextDeviceType(InputDeviceType current) {
-        InputDeviceType[] values = InputDeviceType.values();
-        return values[(current.ordinal() + 1) % values.length];
     }
 
     @Override
@@ -153,5 +204,8 @@ public final class SplitscreenConfigScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(this.parent);
         }
+    }
+
+    public record DetectedOption(InputDeviceType type, int sdlIndex, String label) {
     }
 }

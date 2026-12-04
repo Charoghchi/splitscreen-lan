@@ -1,6 +1,7 @@
 package com.splitscreenlan;
 
 import com.splitscreenlan.client.SplitscreenKeybinds;
+import com.splitscreenlan.client.gui.OptionsScreenIntegration;
 import com.splitscreenlan.client.render.SplitscreenOverlayRenderer;
 import com.splitscreenlan.config.ConfigManager;
 import com.splitscreenlan.config.SplitscreenConfig;
@@ -36,6 +37,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         sessionManager = new SplitscreenSessionManager(config, viewportManager, inputRouter);
         SplitscreenKeybinds.register();
         SplitscreenOverlayRenderer.register();
+        OptionsScreenIntegration.register();
 
         LOGGER.info(
                 "Splitscreen LAN initialized (players={}, layout={}).",

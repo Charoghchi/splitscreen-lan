@@ -10,61 +10,47 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-import java.util.List;
 import java.util.Locale;
 
 /**
- * Detailed per-player input configuration screen.
- * Allows each player to independently configure Keyboard & Mouse or any connected SDL controller,
- * plus deadzone, look sensitivity, and Y-axis inversion.
+ * Compact per-player input configuration screen.
+ * Only lists actually detected devices (Keyboard & Mouse + currently connected SDL controllers).
  */
 public final class PlayerInputConfigScreen extends Screen {
     private final Screen parent;
     private final PlayerInputProfile profile;
 
     public PlayerInputConfigScreen(Screen parent, PlayerInputProfile profile) {
-        super(Component.literal("Player " + (profile.getPlayerIndex() + 1) + " Input Settings"));
+        super(Component.literal("Player " + (profile.getPlayerIndex() + 1) + " Controls"));
         this.parent = parent;
         this.profile = profile;
     }
 
     @Override
     protected void init() {
-        int centerX = this.width / 2;
-        int y = 40;
-        int buttonWidth = 240;
-        int buttonHeight = 20;
-        int spacing = 24;
-
         SdlGamepadManager gamepadManager = SplitscreenLanClient.getInputRouter().getSdlGamepadManager();
         gamepadManager.refreshDevices();
 
-        // 1. Input Device Type
+        int centerX = this.width / 2;
+        int buttonWidth = 220;
+        int rowH = 20;
+        int stepY = 24;
+        int y = 40;
+
+        // 1. Detected Input Device selector
         addRenderableWidget(Button.builder(
-                deviceTypeLabel(),
+                deviceLabel(gamepadManager),
                 btn -> {
-                    InputDeviceType[] values = InputDeviceType.values();
-                    InputDeviceType next = values[(profile.getDeviceType().ordinal() + 1) % values.length];
-                    profile.setDeviceType(next);
+                    SplitscreenConfigScreen.cycleDetectedDevice(profile, gamepadManager);
                     rebuildWidgets();
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-        y += spacing;
+        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
+        y += stepY;
 
-        // 2. SDL Controller Slot (shown when GAMEPAD_SDL is selected)
-        if (profile.getDeviceType() == InputDeviceType.GAMEPAD_SDL) {
-            addRenderableWidget(Button.builder(
-                    sdlDeviceLabel(gamepadManager),
-                    btn -> {
-                        int maxSlots = Math.max(4, gamepadManager.getConnectedGamepads().size());
-                        int next = (profile.getSdlDeviceIndex() + 1) % maxSlots;
-                        profile.setSdlDeviceIndex(next);
-                        btn.setMessage(sdlDeviceLabel(gamepadManager));
-                    }
-            ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-            y += spacing;
-
-            // Deadzone
+        // 2. Deadzone (only when an actual SDL controller is selected)
+        if (profile.getDeviceType() == InputDeviceType.GAMEPAD_SDL
+                && profile.getSdlDeviceIndex() >= 0
+                && profile.getSdlDeviceIndex() < gamepadManager.getConnectedGamepads().size()) {
             addRenderableWidget(Button.builder(
                     deadzoneLabel(),
                     btn -> {
@@ -75,8 +61,8 @@ public final class PlayerInputConfigScreen extends Screen {
                         profile.setDeadzone(Math.round(next * 100.0f) / 100.0f);
                         btn.setMessage(deadzoneLabel());
                     }
-            ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-            y += spacing;
+            ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
+            y += stepY;
         }
 
         // 3. Look Sensitivity
@@ -90,8 +76,8 @@ public final class PlayerInputConfigScreen extends Screen {
                     profile.setLookSensitivity(Math.round(next * 100.0f) / 100.0f);
                     btn.setMessage(sensitivityLabel());
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
-        y += spacing;
+        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
+        y += stepY;
 
         // 4. Invert Y
         addRenderableWidget(Button.builder(
@@ -100,27 +86,17 @@ public final class PlayerInputConfigScreen extends Screen {
                     profile.setInvertY(!profile.isInvertY());
                     btn.setMessage(invertYLabel());
                 }
-        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, buttonHeight).build());
+        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
 
         // Done
         addRenderableWidget(Button.builder(
                 CommonComponents.GUI_DONE,
                 btn -> onClose()
-        ).bounds(centerX - 100, this.height - 28, 200, buttonHeight).build());
+        ).bounds(centerX - 100, this.height - 28, 200, rowH).build());
     }
 
-    private Component deviceTypeLabel() {
-        return Component.literal("Device: ")
-                .append(Component.translatable(profile.getDeviceType().getTranslationKey()));
-    }
-
-    private Component sdlDeviceLabel(SdlGamepadManager manager) {
-        int idx = profile.getSdlDeviceIndex();
-        List<SdlGamepadManager.ConnectedGamepad> list = manager.getConnectedGamepads();
-        if (idx >= 0 && idx < list.size()) {
-            return Component.literal("Controller #" + (idx + 1) + ": " + list.get(idx).name());
-        }
-        return Component.literal("Controller Slot #" + (Math.max(0, idx) + 1) + " (Not Connected)");
+    private Component deviceLabel(SdlGamepadManager manager) {
+        return Component.literal("Input: " + SplitscreenConfigScreen.resolveActiveDeviceName(profile, manager));
     }
 
     private Component deadzoneLabel() {
