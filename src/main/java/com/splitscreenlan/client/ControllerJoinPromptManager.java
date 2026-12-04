@@ -6,6 +6,7 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.session.SplitscreenInstanceLauncher;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -119,6 +120,9 @@ public final class ControllerJoinPromptManager {
         profile.setDeviceType(InputDeviceType.GAMEPAD_SDL);
         profile.setSdlDeviceIndex(sdlIndex);
         SplitscreenLanClient.getConfigManager().save();
+
+        int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
+        SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
 
         if (client.player != null) {
             client.player.sendOverlayMessage(

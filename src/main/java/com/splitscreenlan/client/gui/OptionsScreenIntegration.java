@@ -19,6 +19,8 @@ import java.util.List;
  * using Fabric ScreenEvents (zero Mixins, 100% compatible with large modpacks).
  */
 public final class OptionsScreenIntegration {
+    private static boolean autoJoinAttempted = false;
+
     private OptionsScreenIntegration() {
     }
 
@@ -73,6 +75,24 @@ public final class OptionsScreenIntegration {
             net.minecraft.client.gui.screens.Screen screen,
             int scaledWidth
     ) {
+        // Auto-join LAN world when launched as a secondary Splitscreen instance (-Dsplitscreen.autojoin=host:port)
+        if (!autoJoinAttempted) {
+            String autoJoin = System.getProperty("splitscreen.autojoin", "");
+            if (!autoJoin.isBlank() && autoJoin.contains(":")) {
+                autoJoinAttempted = true;
+                try {
+                    String[] parts = autoJoin.split(":");
+                    String host = parts[0];
+                    int port = Integer.parseInt(parts[1]);
+                    ServerAddress address = new ServerAddress(host, port);
+                    ServerData data = new ServerData("Splitscreen LAN", autoJoin, ServerData.Type.LAN);
+                    ConnectScreen.startConnecting(screen, client, address, data, false, null);
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+
         var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
         int lanPort = udp.getDiscoveredLanPort();
         int slot = udp.getAssignedSlot();
