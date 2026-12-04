@@ -55,16 +55,110 @@ public final class SplitscreenOverlayRenderer {
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {
         int guiW = graphics.guiWidth();
         Component title = Component.translatable("prompt.splitscreen-lan.join_title", deviceName);
-        Component actions = Component.translatable("prompt.splitscreen-lan.join_actions");
+        boolean isPlayStation = isPlayStationController(deviceName);
 
-        int w = Math.max(client.font.width(title), client.font.width(actions)) + 24;
-        int h = 34;
+        String yesText = "Yes";
+        String noText = "No";
+        int yesW = client.font.width(yesText);
+        int noW = client.font.width(noText);
+
+        // Layout: [11px icon] [4px] Yes   [16px gap]   [11px icon] [4px] No
+        int actionsRowW = 11 + 4 + yesW + 16 + 11 + 4 + noW;
+        int w = Math.max(client.font.width(title), actionsRowW) + 28;
+        int h = 38;
         int x = (guiW - w) / 2;
         int y = 18;
 
+        // Sleek dark panel with green top accent
         graphics.fill(x, y, x + w, y + h, 0xCC121212);
         graphics.fill(x, y, x + w, y + 1, 0xFF55FF55);
         graphics.centeredText(client.font, title, guiW / 2, y + 6, 0xFFFFFFFF);
-        graphics.centeredText(client.font, actions, guiW / 2, y + 19, 0xFFAAFFAA);
+
+        int rowX = (guiW - actionsRowW) / 2;
+        int iconY = y + 20;
+        int textY = y + 22;
+
+        // Confirm icon (PS Blue Cross or Xbox Green A)
+        if (isPlayStation) {
+            drawPixelCrossIcon(graphics, rowX, iconY);
+        } else {
+            drawPixelButtonIcon(graphics, rowX, iconY, 0xFF2ECC71, "A");
+        }
+        graphics.text(client.font, Component.literal(yesText), rowX + 15, textY, 0xFFAAFFAA, true);
+
+        // Cancel icon (PS Red Circle or Xbox Red B)
+        int cancelX = rowX + 15 + yesW + 16;
+        if (isPlayStation) {
+            drawPixelCircleIcon(graphics, cancelX, iconY);
+        } else {
+            drawPixelButtonIcon(graphics, cancelX, iconY, 0xFFE74C3C, "B");
+        }
+        graphics.text(client.font, Component.literal(noText), cancelX + 15, textY, 0xFFFFAAAA, true);
+    }
+
+    private static boolean isPlayStationController(String name) {
+        if (name == null) {
+            return false;
+        }
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("ps4") || lower.contains("ps5") || lower.contains("playstation")
+                || lower.contains("dualshock") || lower.contains("dualsense") || lower.contains("wireless controller");
+    }
+
+    /**
+     * Draws a crisp 11x11 pixel-art PlayStation Cross (X) button.
+     */
+    private static void drawPixelCrossIcon(GuiGraphicsExtractor g, int x, int y) {
+        drawPixelCircleBase(g, x, y, 0xFF2C2C34, 0xFF5A5A66);
+        int c = 0xFF66B2FF; // PlayStation Cross blue
+        for (int i = 0; i < 5; i++) {
+            g.fill(x + 3 + i, y + 3 + i, x + 4 + i, y + 4 + i, c);
+            g.fill(x + 7 - i, y + 3 + i, x + 8 - i, y + 4 + i, c);
+        }
+    }
+
+    /**
+     * Draws a crisp 11x11 pixel-art PlayStation Circle (O) button.
+     */
+    private static void drawPixelCircleIcon(GuiGraphicsExtractor g, int x, int y) {
+        drawPixelCircleBase(g, x, y, 0xFF2C2C34, 0xFF5A5A66);
+        int c = 0xFFFF6B6B; // PlayStation Circle red
+        g.fill(x + 4, y + 3, x + 7, y + 4, c);
+        g.fill(x + 4, y + 7, x + 7, y + 8, c);
+        g.fill(x + 3, y + 4, x + 4, y + 7, c);
+        g.fill(x + 7, y + 4, x + 8, y + 7, c);
+    }
+
+    /**
+     * Draws a crisp 11x11 pixel-art Xbox/Generic colored circular button (A / B).
+     */
+    private static void drawPixelButtonIcon(GuiGraphicsExtractor g, int x, int y, int fillColor, String letter) {
+        drawPixelCircleBase(g, x, y, fillColor, 0xFF1A1A1A);
+        int c = 0xFFFFFFFF;
+        if ("A".equals(letter)) {
+            g.fill(x + 5, y + 3, x + 6, y + 4, c);
+            g.fill(x + 4, y + 4, x + 5, y + 8, c);
+            g.fill(x + 6, y + 4, x + 7, y + 8, c);
+            g.fill(x + 5, y + 6, x + 6, y + 7, c);
+        } else {
+            g.fill(x + 4, y + 3, x + 5, y + 8, c);
+            g.fill(x + 5, y + 3, x + 7, y + 4, c);
+            g.fill(x + 5, y + 5, x + 7, y + 6, c);
+            g.fill(x + 5, y + 7, x + 7, y + 8, c);
+            g.fill(x + 7, y + 4, x + 8, y + 5, c);
+            g.fill(x + 7, y + 6, x + 8, y + 7, c);
+        }
+    }
+
+    /**
+     * Draws an 11x11 pixel-art rounded button base.
+     */
+    private static void drawPixelCircleBase(GuiGraphicsExtractor g, int x, int y, int fill, int border) {
+        g.fill(x + 3, y, x + 8, y + 11, border);
+        g.fill(x, y + 3, x + 11, y + 8, border);
+        g.fill(x + 1, y + 1, x + 10, y + 10, border);
+        g.fill(x + 3, y + 1, x + 8, y + 10, fill);
+        g.fill(x + 1, y + 3, x + 10, y + 8, fill);
+        g.fill(x + 2, y + 2, x + 9, y + 9, fill);
     }
 }
