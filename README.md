@@ -50,7 +50,7 @@ gradle build
 
 The compiled mod JAR will be output to `build/libs/`.
 
----
+
 
 ## License
 
@@ -103,7 +103,7 @@ Licensed under the [MIT License](LICENSE).
 
 تنظیمات به صورت خودکار در فایل `config/splitscreen-lan.json` ذخیره می‌شوند.
 
----
+
 
 ## لایسنس
 
