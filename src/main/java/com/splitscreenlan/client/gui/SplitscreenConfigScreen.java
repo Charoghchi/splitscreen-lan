@@ -103,15 +103,17 @@ public final class SplitscreenConfigScreen extends Screen {
         ).bounds(rightX, y, colW, rowH).build());
         y += stepY + 8;
 
-        // Compact Per-Player Input rows (only real detected devices)
+        // Compact Per-Player Input rows (only real detected devices) + Edit + Remove (for P2..P4)
         int fullW = colW * 2 + gap;
-        int editW = 54;
-        int deviceBtnW = fullW - editW - 4;
+        int editW = 46;
+        int removeW = 22;
         int playerCount = config.getPlayerCount();
 
         for (int i = 0; i < playerCount; i++) {
             final int playerIdx = i;
             PlayerInputProfile profile = config.getProfile(playerIdx);
+            boolean canRemove = (playerIdx > 0);
+            int deviceBtnW = canRemove ? (fullW - editW - removeW - 8) : (fullW - editW - 4);
 
             addRenderableWidget(Button.builder(
                     playerDeviceLabel(playerIdx, profile, gamepadManager),
@@ -129,6 +131,16 @@ public final class SplitscreenConfigScreen extends Screen {
                         }
                     }
             ).bounds(leftX + deviceBtnW + 4, y, editW, rowH).build());
+
+            if (canRemove) {
+                addRenderableWidget(Button.builder(
+                        Component.literal("X"),
+                        btn -> {
+                            removePlayerSlot(playerIdx);
+                            rebuildWidgets();
+                        }
+                ).bounds(leftX + deviceBtnW + editW + 8, y, removeW, rowH).build());
+            }
             y += stepY;
         }
 
@@ -137,6 +149,18 @@ public final class SplitscreenConfigScreen extends Screen {
                 CommonComponents.GUI_DONE,
                 btn -> onClose()
         ).bounds(centerX - 100, this.height - 28, 200, rowH).build());
+    }
+
+    private void removePlayerSlot(int playerIdx) {
+        PlayerInputProfile removed = config.getProfile(playerIdx);
+        removed.setDeviceType(InputDeviceType.UNASSIGNED);
+        removed.setSdlDeviceIndex(-1);
+        if (config.getPlayerCount() > SplitscreenConfig.MIN_PLAYERS) {
+            config.setPlayerCount(config.getPlayerCount() - 1);
+        } else {
+            config.setSplitscreenEnabled(false);
+        }
+        SplitscreenLanClient.getConfigManager().save();
     }
 
     public static List<DetectedOption> buildDetectedOptions(SdlGamepadManager manager) {

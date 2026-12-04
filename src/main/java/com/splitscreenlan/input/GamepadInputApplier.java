@@ -9,8 +9,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
- * Applies polled SDL3 Gamepad / Generic Joystick InputState to the active local player.
- * Operates additively so vanilla Keyboard & Mouse and other input mods work with zero conflicts.
+ * Applies polled SDL3 Gamepad / Generic Joystick InputState to this instance's assigned player slot (P1..P4).
+ * Supports background controller input (disables pauseOnLostFocus while split-screen is active)
+ * so P1 (Keyboard/Mouse) and P2..P4 (Controllers) can play simultaneously.
  */
 public final class GamepadInputApplier {
     private static int hotbarCooldownTicks = 0;
@@ -18,19 +19,24 @@ public final class GamepadInputApplier {
     private GamepadInputApplier() {
     }
 
-    public static void applyToPrimaryPlayer(Minecraft client, InputRouter inputRouter) {
+    public static void applyToActiveSlot(Minecraft client, InputRouter inputRouter) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
+        if (config.isSplitscreenEnabled() && client.options.pauseOnLostFocus) {
+            client.options.pauseOnLostFocus = false;
+        }
+
         LocalPlayer player = client.player;
         if (player == null || client.gui.screen() != null) {
             return;
         }
 
-        PlayerInputProfile primaryProfile = config.getProfile(0);
-        if (primaryProfile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
+        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
+        PlayerInputProfile profile = config.getProfile(slot);
+        if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
             return;
         }
 
-        InputState state = inputRouter.getState(0);
+        InputState state = inputRouter.getState(slot);
 
         // Camera look (Right Stick)
         if (Math.abs(state.lookDeltaX) > 0.001f || Math.abs(state.lookDeltaY) > 0.001f) {
@@ -48,7 +54,7 @@ public final class GamepadInputApplier {
             hotbarCooldownTicks = 4;
         }
 
-        // Actions mapped cleanly to vanilla KeyMappings only while pressed
+        // Actions mapped cleanly to vanilla KeyMappings
         client.options.keyUp.setDown(state.moveForward > 0.2f);
         client.options.keyDown.setDown(state.moveForward < -0.2f);
         client.options.keyLeft.setDown(state.moveStrafe > 0.2f);
