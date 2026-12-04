@@ -4,7 +4,6 @@ import com.haku.hakulib.viewport.ViewportRect;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.session.InProcessPlayerSession;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
@@ -47,7 +46,7 @@ public final class SplitscreenCameraRenderer {
      * Renders Viewports 1..N (P2..P4) into their respective regions of the single window,
      * then cleanly restores the full framebuffer viewport and original camera entity.
      */
-    public static void renderExtraViewports(GameRenderer gameRenderer, DeltaTracker deltaTracker) {
+    public static void renderExtraViewports(GameRenderer gameRenderer) {
         Minecraft client = Minecraft.getInstance();
         if (renderingExtraPass || !shouldSplitRender(client)) {
             return;
@@ -83,7 +82,7 @@ public final class SplitscreenCameraRenderer {
                     if (targetCamera != null) {
                         client.setCameraEntity(targetCamera);
                     }
-                    gameRenderer.renderLevel(deltaTracker);
+                    gameRenderer.renderLevel();
                 }
             }
         } finally {
