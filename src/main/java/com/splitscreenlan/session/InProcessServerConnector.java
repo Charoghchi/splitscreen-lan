@@ -40,7 +40,7 @@ public final class InProcessServerConnector {
             connection.initiateServerboundPlayConnection(
                     "127.0.0.1",
                     0,
-                    new InProcessLoginListener(connection, username)
+                    InProcessLoginListener.create(connection, username)
             );
             connection.send(new ServerboundHelloPacket(username, uuid));
             SplitscreenLanClient.LOGGER.info(
