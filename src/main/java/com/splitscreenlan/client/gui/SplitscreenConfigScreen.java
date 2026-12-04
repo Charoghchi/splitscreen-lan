@@ -5,7 +5,7 @@ import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.viewport.LayoutMode;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -13,8 +13,7 @@ import net.minecraft.network.chat.Component;
 
 /**
  * In-game configuration screen for Splitscreen LAN.
- * Allows configuring player count (2-4), layout mode, aspect-ratio correction,
- * per-viewport HUD, and independent input device (Keyboard/Mouse or SDL Controller) per player.
+ * Targets Minecraft 26.3 render-state extractor pipeline (GuiGraphicsExtractor / extractRenderState).
  */
 public final class SplitscreenConfigScreen extends Screen {
     private final Screen parent;
@@ -132,16 +131,16 @@ public final class SplitscreenConfigScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-        super.render(graphics, mouseX, mouseY, delta);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        graphics.centeredText(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
     }
 
     @Override
     public void onClose() {
         SplitscreenLanClient.getConfigManager().save();
         if (this.minecraft != null) {
-            this.minecraft.setScreen(this.parent);
+            this.minecraft.gui.setScreen(this.parent);
         }
     }
 }

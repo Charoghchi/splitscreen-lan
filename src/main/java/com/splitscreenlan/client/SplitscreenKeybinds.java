@@ -1,20 +1,26 @@
 package com.splitscreenlan.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.client.gui.SplitscreenConfigScreen;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.viewport.LayoutMode;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * Registers client keybindings for toggling splitscreen, cycling layouts, and opening settings.
+ * Targets Minecraft 26.3 API (KeyMappingHelper, KeyMapping.Category, Minecraft.gui.setScreen).
  */
 public final class SplitscreenKeybinds {
+    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
+            Identifier.fromNamespaceAndPath(SplitscreenLanClient.MOD_ID, "general")
+    );
+
     private static KeyMapping toggleSplitscreenKey;
     private static KeyMapping cycleLayoutKey;
     private static KeyMapping openConfigKey;
@@ -23,22 +29,22 @@ public final class SplitscreenKeybinds {
     }
 
     public static void register() {
-        toggleSplitscreenKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        toggleSplitscreenKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.splitscreen-lan.toggle",
                 InputConstants.KEY_F8,
-                "category.splitscreen-lan.general"
+                CATEGORY
         ));
 
-        cycleLayoutKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        cycleLayoutKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.splitscreen-lan.cycle_layout",
                 InputConstants.KEY_F9,
-                "category.splitscreen-lan.general"
+                CATEGORY
         ));
 
-        openConfigKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+        openConfigKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.splitscreen-lan.open_config",
                 InputConstants.KEY_F10,
-                "category.splitscreen-lan.general"
+                CATEGORY
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(SplitscreenKeybinds::onClientTick);
@@ -52,9 +58,8 @@ public final class SplitscreenKeybinds {
             config.setSplitscreenEnabled(next);
             SplitscreenLanClient.getConfigManager().save();
             if (client.player != null) {
-                client.player.displayClientMessage(
-                        Component.literal("Splitscreen: " + (next ? "ON" : "OFF")),
-                        true
+                client.player.sendOverlayMessage(
+                        Component.literal("Splitscreen: " + (next ? "ON" : "OFF"))
                 );
             }
         }
@@ -64,16 +69,15 @@ public final class SplitscreenKeybinds {
             config.setLayoutMode(nextLayout);
             SplitscreenLanClient.getConfigManager().save();
             if (client.player != null) {
-                client.player.displayClientMessage(
+                client.player.sendOverlayMessage(
                         Component.translatable("option.splitscreen-lan.layout",
-                                Component.translatable(nextLayout.getTranslationKey())),
-                        true
+                                Component.translatable(nextLayout.getTranslationKey()))
                 );
             }
         }
 
         while (openConfigKey.consumeClick()) {
-            client.setScreen(new SplitscreenConfigScreen(client.screen));
+            client.gui.setScreen(new SplitscreenConfigScreen(client.gui.screen()));
         }
 
         SplitscreenLanClient.getInputRouter().pollAll();
