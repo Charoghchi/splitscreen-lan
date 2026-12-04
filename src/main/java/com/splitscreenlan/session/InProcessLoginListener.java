@@ -101,14 +101,7 @@ public final class InProcessLoginListener {
                                     username
                             );
                             connection.send(ServerboundFinishConfigurationPacket.INSTANCE);
-                            var decorator = RegistryFriendlyByteBuf.decorator(registryAccess);
-                            var serverboundPlay = GameProtocols.SERVERBOUND_TEMPLATE.bind(decorator, () -> false);
-                            var clientboundPlay = GameProtocols.CLIENTBOUND_TEMPLATE.bind(decorator);
-                            connection.setupOutboundProtocol(serverboundPlay);
-                            connection.setupInboundProtocol(
-                                    clientboundPlay,
-                                    createPlayListener(connection, clientboundPlay)
-                            );
+                            transitionToPlayProtocol(connection, registryAccess);
                         } else if (pkt instanceof ClientboundKeepAlivePacket keepAlive) {
                             connection.send(new ServerboundKeepAlivePacket(keepAlive.getId()));
                         } else if (pkt instanceof ClientboundPingPacket ping) {
@@ -120,6 +113,42 @@ public final class InProcessLoginListener {
                     return defaultReturn(method.getReturnType());
                 }
         );
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void transitionToPlayProtocol(Connection connection, RegistryAccess registryAccess) {
+        try {
+            var decorator = RegistryFriendlyByteBuf.decorator(registryAccess);
+            Object serverboundPlay = bindTemplate(GameProtocols.SERVERBOUND_TEMPLATE, decorator);
+            Object clientboundPlay = bindTemplate(GameProtocols.CLIENTBOUND_TEMPLATE, decorator);
+            if (serverboundPlay instanceof net.minecraft.network.ProtocolInfo<?> sbInfo
+                    && clientboundPlay instanceof net.minecraft.network.ProtocolInfo<?> cbInfo) {
+                connection.setupOutboundProtocol(sbInfo);
+                var typedCb = (net.minecraft.network.ProtocolInfo<ClientGamePacketListener>) cbInfo;
+                connection.setupInboundProtocol(typedCb, createPlayListener(connection, typedCb));
+            }
+        } catch (Throwable t) {
+            SplitscreenLanClient.LOGGER.warn("Play protocol transition warning: {}", t.getMessage());
+        }
+    }
+
+    private static Object bindTemplate(Object template, Object decorator) throws Exception {
+        for (var m : template.getClass().getMethods()) {
+            if ("bind".equals(m.getName())) {
+                if (m.getParameterCount() == 1) {
+                    return m.invoke(template, decorator);
+                } else if (m.getParameterCount() == 2) {
+                    Class<?> ctxType = m.getParameterTypes()[1];
+                    Object ctx = Proxy.newProxyInstance(
+                            ctxType.getClassLoader(),
+                            new Class<?>[]{ctxType},
+                            (p, meth, a) -> defaultReturn(meth.getReturnType())
+                    );
+                    return m.invoke(template, decorator, ctx);
+                }
+            }
+        }
+        return null;
     }
 
     private static ClientGamePacketListener createPlayListener(
