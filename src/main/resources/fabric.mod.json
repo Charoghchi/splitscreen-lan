@@ -3,7 +3,7 @@
   "id": "splitscreen-lan",
   "version": "${version}",
   "name": "Splitscreen LAN",
-  "description": "A lightweight, mod-friendly single-window LAN split-screen mod for Minecraft 26.3 supporting 2 to 4 players with per-player keyboard/mouse or SDL controller configuration, toggleable layouts, aspect-ratio correction, and per-viewport HUDs.",
+  "description": "A lightweight, mod-friendly LAN split-screen mod for Minecraft 26.3 supporting 2 to 4 players with per-player keyboard/mouse or universal SDL3 controller support, toggleable layouts, and per-viewport HUDs. | مود سبک و بدون تداخل اسپلیت‌اسکرین لن برای ماینکرفت 26.3 با پشتیبانی از ۲ تا ۴ بازیکن، تنظیم مستقل کیبورد/ماوس یا انواع دسته‌های بازی، چیدمان‌های قابل تغییر و HUD اختصاصی.",
   "authors": [
     "Charoghchi"
   ],

@@ -3,7 +3,7 @@
   "id": "hakulib",
   "version": "${version}",
   "name": "HakuLib",
-  "description": "Shared Fabric 26.3 library by Haku providing universal SDL3 controller support (standard gamepads + generic joysticks), JSON config utilities, and viewport math helpers.",
+  "description": "Shared Fabric 26.3 library by Haku providing universal SDL3 controller support (standard gamepads + generic joysticks), borderless window layout management, JSON config utilities, and viewport math helpers. | کتابخانه‌ی مشترک HakuLib برای مودهای فابریک 26.3 شامل پشتیبانی همه‌جانبه از انواع دسته‌های بازی (SDL3)، مدیریت پنجره‌های بدون حاشیه، ذخیره‌سازی تنظیمات JSON و ابزارهای Viewport.",
   "authors": [
     "Haku (Charoghchi)"
   ],
