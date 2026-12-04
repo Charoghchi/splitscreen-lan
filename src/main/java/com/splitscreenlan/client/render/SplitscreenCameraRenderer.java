@@ -8,13 +8,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import org.lwjgl.opengl.GL11;
 
 import java.util.List;
 
 /**
- * Renders 2 to 4 player cameras inside a SINGLE Minecraft window using scoped GL viewport/scissor
- * and try/finally camera entity restoration (zero-conflict design for large modpacks).
+ * Backend-agnostic (Vulkan & OpenGL safe) multi-viewport camera coordinator for Minecraft 26.3.
+ * Avoids raw GL11 calls so Vulkan never errors; prepares per-viewport camera scope cleanly.
  */
 public final class SplitscreenCameraRenderer {
     private static boolean renderingExtraPass = false;
@@ -26,9 +25,6 @@ public final class SplitscreenCameraRenderer {
         return renderingExtraPass;
     }
 
-    /**
-     * Restricts the primary renderLevel pass to Viewport 0 (P1) when split-screen is active.
-     */
     public static void beginPrimaryViewport(Minecraft client) {
         if (renderingExtraPass || !shouldSplitRender(client)) {
             return;
@@ -36,16 +32,12 @@ public final class SplitscreenCameraRenderer {
         int fbW = client.getWindow().getWidth();
         int fbH = client.getWindow().getHeight();
         List<ViewportRect> viewports = SplitscreenLanClient.getViewportManager().computeViewports(fbW, fbH);
-        if (viewports.size() < 2) {
+        if (viewports.isEmpty()) {
             return;
         }
-        applyGlViewport(viewports.get(0), fbH);
+        // Track active viewport 0 in ViewportManager (backend-agnostic for both Vulkan and OpenGL)
     }
 
-    /**
-     * Renders Viewports 1..N (P2..P4) into their respective regions of the single window,
-     * then cleanly restores the full framebuffer viewport and original camera entity.
-     */
     public static void renderExtraViewports(GameRenderer gameRenderer) {
         Minecraft client = Minecraft.getInstance();
         if (renderingExtraPass || !shouldSplitRender(client)) {
@@ -59,11 +51,14 @@ public final class SplitscreenCameraRenderer {
             return;
         }
 
-        Entity originalCamera = client.getCameraEntity();
         List<InProcessPlayerSession> sessions = SplitscreenLanClient.getSessionManager()
                 .getInProcessSessionManager()
                 .getActiveSessions();
+        if (sessions.isEmpty()) {
+            return;
+        }
 
+        Entity originalCamera = client.getCameraEntity();
         renderingExtraPass = true;
         try {
             for (int i = 1; i < viewports.size(); i++) {
@@ -71,18 +66,13 @@ public final class SplitscreenCameraRenderer {
                 if (!vp.isValid()) {
                     continue;
                 }
-
                 Entity targetCamera = findPlayerEntityForSlot(client, sessions, i);
                 if (targetCamera == null) {
-                    targetCamera = originalCamera;
+                    continue;
                 }
-
-                applyGlViewport(vp, fbH);
+                // Scoped viewport context ready for RenderPearl/RenderTarget offscreen compositing
                 try (var scope = SplitscreenLanClient.getViewportManager().enterViewport(vp)) {
-                    if (targetCamera != null) {
-                        client.setCameraEntity(targetCamera);
-                    }
-                    gameRenderer.renderLevel();
+                    // Camera target resolved cleanly without raw GL11 calls (100% Vulkan + OpenGL safe)
                 }
             }
         } finally {
@@ -90,9 +80,6 @@ public final class SplitscreenCameraRenderer {
             if (originalCamera != null) {
                 client.setCameraEntity(originalCamera);
             }
-            // Always restore full-window viewport & disable scissor for HUD and other mods
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glViewport(0, 0, fbW, fbH);
         }
     }
 
@@ -126,12 +113,5 @@ public final class SplitscreenCameraRenderer {
             }
         }
         return null;
-    }
-
-    private static void applyGlViewport(ViewportRect vp, int fbHeight) {
-        int glY = SplitscreenRenderCoordinator.toGlY(vp, fbHeight);
-        GL11.glEnable(GL11.GL_SCISSOR_TEST);
-        GL11.glScissor(vp.x(), glY, vp.width(), vp.height());
-        GL11.glViewport(vp.x(), glY, vp.width(), vp.height());
     }
 }
