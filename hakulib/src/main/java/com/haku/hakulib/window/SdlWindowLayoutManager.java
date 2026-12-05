@@ -21,6 +21,8 @@ public final class SdlWindowLayoutManager {
     private Method mSetWindowSize;
     private Method mSetWindowAlwaysOnTop;
     private Method mSetWindowResizable;
+    private Method mSetWindowFullscreen;
+    private Method mRestoreWindow;
     private Method mGetWindowPosition;
     private Method mGetWindowSize;
     private Method mGetPrimaryDisplay;
