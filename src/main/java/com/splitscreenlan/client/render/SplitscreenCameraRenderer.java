@@ -22,6 +22,7 @@ import java.util.List;
  */
 public final class SplitscreenCameraRenderer {
     private static boolean renderingExtraPass = false;
+    private static boolean loggedRenderError = false;
     private static RenderTarget activeOffscreenTarget = null;
     private static final TextureTarget[] EXTRA_TARGETS = new TextureTarget[SplitscreenConfig.MAX_PLAYERS];
     private static final int[] TARGET_WIDTHS = new int[SplitscreenConfig.MAX_PLAYERS];
@@ -100,7 +101,10 @@ public final class SplitscreenCameraRenderer {
                 copyToMainTarget(offscreen, mainTarget, vp);
             }
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.debug("Splitscreen extra viewport render skipped: {}", t.getMessage());
+            if (!loggedRenderError) {
+                loggedRenderError = true;
+                SplitscreenLanClient.LOGGER.error("Splitscreen extra viewport render error: {}", t.getMessage(), t);
+            }
         } finally {
             renderingExtraPass = false;
             activeOffscreenTarget = null;
@@ -183,7 +187,10 @@ public final class SplitscreenCameraRenderer {
                 }
             }
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.debug("CommandEncoder copyTextureToTexture warning: {}", t.getMessage());
+            if (!loggedRenderError) {
+                loggedRenderError = true;
+                SplitscreenLanClient.LOGGER.error("CommandEncoder copyTextureToTexture error: {}", t.getMessage(), t);
+            }
         }
     }
 

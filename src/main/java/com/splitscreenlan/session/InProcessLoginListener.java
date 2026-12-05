@@ -129,9 +129,12 @@ public final class InProcessLoginListener {
                 connection.setupOutboundProtocol(sbInfo);
                 var typedCb = (net.minecraft.network.ProtocolInfo<ClientGamePacketListener>) cbInfo;
                 connection.setupInboundProtocol(typedCb, createPlayListener(connection, typedCb));
+                SplitscreenLanClient.LOGGER.info("Play protocol active for in-process player!");
+            } else {
+                SplitscreenLanClient.LOGGER.warn("Play protocol bind returned non-ProtocolInfo: sb={}, cb={}", serverboundPlay, clientboundPlay);
             }
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.warn("Play protocol transition warning: {}", t.getMessage());
+            SplitscreenLanClient.LOGGER.error("Play protocol transition failed: {}", t.getMessage(), t);
         }
     }
 

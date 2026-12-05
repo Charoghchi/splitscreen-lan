@@ -64,23 +64,30 @@ public final class InProcessPlayerController {
                 player.setShiftKeyDown(sneak);
                 player.setSprinting(sprint && forward > 0.2f && !sneak);
 
-                // 3. Horizontal movement relative to player's facing yaw
+                // 3. Horizontal movement + natural gravity (prevents walking on water/air)
+                double dx = 0.0;
+                double dz = 0.0;
                 if (Math.abs(forward) > 0.05f || Math.abs(strafe) > 0.05f) {
                     float yawRad = player.getYRot() * Mth.DEG_TO_RAD;
                     double sin = Mth.sin(yawRad);
                     double cos = Mth.cos(yawRad);
                     double speed = sneak ? 0.08 : (sprint ? 0.28 : 0.21);
-
-                    double dx = (strafe * cos - forward * sin) * speed;
-                    double dz = (forward * cos + strafe * sin) * speed;
-                    player.move(MoverType.SELF, new Vec3(dx, 0.0, dz));
+                    dx = (strafe * cos - forward * sin) * speed;
+                    dz = (forward * cos + strafe * sin) * speed;
                 }
 
-                // 4. Jump when on ground
-                if (jump && player.onGround()) {
-                    Vec3 vel = player.getDeltaMovement();
-                    player.setDeltaMovement(vel.x, 0.42, vel.z);
+                // 4. Jump & gravity
+                double dy = player.getDeltaMovement().y;
+                if (jump && (player.onGround() || player.isInWater())) {
+                    dy = player.isInWater() ? 0.12 : 0.42;
+                } else if (!player.onGround()) {
+                    dy = Math.max(-0.8, dy - (player.isInWater() ? 0.02 : 0.08));
+                } else {
+                    dy = 0.0;
                 }
+
+                player.setDeltaMovement(dx, dy, dz);
+                player.move(MoverType.SELF, new Vec3(dx, dy, dz));
             });
         }
     }
