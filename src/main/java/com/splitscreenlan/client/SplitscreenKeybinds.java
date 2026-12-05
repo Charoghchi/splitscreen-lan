@@ -2,15 +2,16 @@ package com.splitscreenlan.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.splitscreenlan.SplitscreenLanClient;
+import com.splitscreenlan.client.gui.SplitscreenAutoJoinScreen;
 import com.splitscreenlan.client.gui.SplitscreenConfigScreen;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.input.GamepadInputApplier;
-import com.splitscreenlan.session.InProcessPlayerController;
 import com.splitscreenlan.viewport.LayoutMode;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -28,6 +29,7 @@ public final class SplitscreenKeybinds {
     private static KeyMapping openConfigKey;
     private static int tickCounter = 0;
     private static int lastPeerCount = 0;
+    private static boolean autoJoinHandled = false;
 
     private SplitscreenKeybinds() {
     }
@@ -56,6 +58,17 @@ public final class SplitscreenKeybinds {
 
     private static void onClientTick(Minecraft client) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
+
+        // Dedicated Auto-Join Screen for secondary guest windows (P2..P4)
+        if (!autoJoinHandled && config.isAutoJoinGuestWindow() && client.gui.screen() instanceof TitleScreen) {
+            String autoJoinTarget = System.getProperty("splitscreen.autojoin", "");
+            if (!autoJoinTarget.isBlank()) {
+                autoJoinHandled = true;
+                String user = client.getUser() != null ? client.getUser().getName() : "Player2";
+                client.gui.setScreen(new SplitscreenAutoJoinScreen(autoJoinTarget, user));
+                return;
+            }
+        }
 
         while (toggleSplitscreenKey.consumeClick()) {
             boolean next = !config.isSplitscreenEnabled();

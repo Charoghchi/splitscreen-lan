@@ -41,12 +41,13 @@ public final class SplitscreenWindowController {
         int clampedSlot = Math.max(0, Math.min(viewports.size() - 1, slot));
         ViewportRect localRect = viewports.get(clampedSlot);
 
+        int gap = config.getWindowGapPx();
         ViewportRect screenRect = new ViewportRect(
                 localRect.slotIndex(),
-                bounds.x() + localRect.x(),
-                bounds.y() + localRect.y(),
-                localRect.width(),
-                localRect.height()
+                bounds.x() + localRect.x() + gap,
+                bounds.y() + localRect.y() + gap,
+                Math.max(320, localRect.width() - gap * 2),
+                Math.max(240, localRect.height() - gap * 2)
         );
 
         windowManager.applyViewportWindow(windowHandle, screenRect, true);

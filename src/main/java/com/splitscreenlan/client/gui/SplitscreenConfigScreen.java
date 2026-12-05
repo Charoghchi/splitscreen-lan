@@ -77,20 +77,56 @@ public final class SplitscreenConfigScreen extends Screen {
         ).bounds(leftX, y, colW, rowH).build());
 
         addRenderableWidget(Button.builder(
-                Component.literal("Aspect Fix: " + (config.isAspectRatioCorrection() ? "ON" : "OFF")),
+                Component.literal("Guest RAM: " + config.getChildMaxRamMb() + " MB"),
                 btn -> {
-                    config.setAspectRatioCorrection(!config.isAspectRatioCorrection());
-                    btn.setMessage(Component.literal("Aspect Fix: " + (config.isAspectRatioCorrection() ? "ON" : "OFF")));
+                    int[] steps = {512, 768, 1024, 1536, 2048};
+                    int cur = config.getChildMaxRamMb();
+                    int next = steps[0];
+                    for (int s : steps) {
+                        if (s > cur) {
+                            next = s;
+                            break;
+                        }
+                    }
+                    config.setChildMaxRamMb(next);
+                    btn.setMessage(Component.literal("Guest RAM: " + next + " MB"));
                 }
         ).bounds(rightX, y, colW, rowH).build());
         y += stepY;
 
-        // Row 3: Per-Viewport HUD | Refresh Detected Devices
+        // Row 3: Window Gap | Auto-Join Screen
         addRenderableWidget(Button.builder(
-                Component.literal("Viewport HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")),
+                Component.literal("Window Gap: " + config.getWindowGapPx() + "px"),
                 btn -> {
-                    config.setPerViewportHud(!config.isPerViewportHud());
-                    btn.setMessage(Component.literal("Viewport HUD: " + (config.isPerViewportHud() ? "ON" : "OFF")));
+                    int[] gaps = {0, 2, 4, 8};
+                    int cur = config.getWindowGapPx();
+                    int next = gaps[0];
+                    for (int g : gaps) {
+                        if (g > cur) {
+                            next = g;
+                            break;
+                        }
+                    }
+                    config.setWindowGapPx(next);
+                    btn.setMessage(Component.literal("Window Gap: " + next + "px"));
+                }
+        ).bounds(leftX, y, colW, rowH).build());
+
+        addRenderableWidget(Button.builder(
+                Component.literal("Auto-Join: " + (config.isAutoJoinGuestWindow() ? "ON" : "OFF")),
+                btn -> {
+                    config.setAutoJoinGuestWindow(!config.isAutoJoinGuestWindow());
+                    btn.setMessage(Component.literal("Auto-Join: " + (config.isAutoJoinGuestWindow() ? "ON" : "OFF")));
+                }
+        ).bounds(rightX, y, colW, rowH).build());
+        y += stepY;
+
+        // Row 4: Player Labels | Refresh Detected Devices
+        addRenderableWidget(Button.builder(
+                Component.literal("Player Labels: " + (config.isShowPlayerLabels() ? "ON" : "OFF")),
+                btn -> {
+                    config.setShowPlayerLabels(!config.isShowPlayerLabels());
+                    btn.setMessage(Component.literal("Player Labels: " + (config.isShowPlayerLabels() ? "ON" : "OFF")));
                 }
         ).bounds(leftX, y, colW, rowH).build());
 

@@ -37,7 +37,7 @@ public final class SplitscreenOverlayRenderer {
         }
 
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
-        if (!config.isSplitscreenEnabled() || !config.isPerViewportHud()) {
+        if (!config.isSplitscreenEnabled() || !config.isShowPlayerLabels()) {
             return;
         }
 

@@ -92,9 +92,10 @@ public final class SplitscreenInstanceLauncher {
                 cmd.add(vmArg);
             }
 
-            // Ultra-low-RAM footprint for secondary player client
+            // Ultra-low-RAM footprint for secondary player client (configurable in Splitscreen Settings)
+            int maxRamMb = SplitscreenLanClient.getConfig().getChildMaxRamMb();
             cmd.add("-Xms256M");
-            cmd.add("-Xmx768M");
+            cmd.add("-Xmx" + maxRamMb + "M");
             cmd.add("-XX:MaxMetaspaceSize=256M");
             cmd.add("-XX:+UseSerialGC");
 

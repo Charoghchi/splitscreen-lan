@@ -35,9 +35,13 @@ public final class SdlGamepadManager {
     private static final int SDL_GAMEPAD_BUTTON_EAST = 1;
     private static final int SDL_GAMEPAD_BUTTON_WEST = 2;
     private static final int SDL_GAMEPAD_BUTTON_NORTH = 3;
+    private static final int SDL_GAMEPAD_BUTTON_START = 6;
     private static final int SDL_GAMEPAD_BUTTON_LEFT_STICK = 7;
     private static final int SDL_GAMEPAD_BUTTON_LEFT_SHOULDER = 9;
     private static final int SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER = 10;
+    private static final int SDL_GAMEPAD_BUTTON_DPAD_UP = 11;
+    private static final int SDL_GAMEPAD_BUTTON_DPAD_DOWN = 12;
+    private static final int SDL_GAMEPAD_BUTTON_DPAD_LEFT = 13;
 
     private final List<ConnectedGamepad> connectedGamepads = new ArrayList<>();
     private final Map<Integer, Long> openGamepadHandles = new HashMap<>();
@@ -317,7 +321,11 @@ public final class SdlGamepadManager {
         targetState.sneak = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_EAST);
         targetState.sprint = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_LEFT_STICK);
         targetState.openInventory = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_NORTH);
-        targetState.swapOffhand = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_WEST);
+        targetState.swapOffhand = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_WEST)
+                || readGamepadButton(handle, SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+        targetState.dropItem = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+        targetState.togglePerspective = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_DPAD_UP);
+        targetState.pauseMenu = readGamepadButton(handle, SDL_GAMEPAD_BUTTON_START);
 
         targetState.attack = readGamepadAxis(handle, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 0.35f;
         targetState.useItem = readGamepadAxis(handle, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 0.35f;

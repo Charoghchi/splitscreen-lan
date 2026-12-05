@@ -11,11 +11,17 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Applies polled SDL3 Gamepad / Generic Joystick InputState to this instance's assigned player slot (P1..P4).
- * Supports background controller input (disables pauseOnLostFocus while split-screen is active)
- * so P1 (Keyboard/Mouse) and P2..P4 (Controllers) can play simultaneously.
+ * Full console-style controller bindings:
+ * - Left Stick: Move, Right Stick: Smooth Camera Look
+ * - A/Cross: Jump, B/Circle: Sneak / Close Screen, L3: Sprint
+ * - R2: Attack/Mine, L2: Use/Place/Interact, L1/R1: Hotbar Prev/Next
+ * - Y/Triangle: Inventory, X/Square or D-Pad Left: Swap Offhand
+ * - D-Pad Down: Drop Item, D-Pad Up: Toggle Camera Perspective (F5), Start/Options: Pause Menu
  */
 public final class GamepadInputApplier {
     private static int hotbarCooldownTicks = 0;
+    private static boolean prevPausePressed = false;
+    private static boolean prevBackPressed = false;
 
     private GamepadInputApplier() {
     }
@@ -24,11 +30,6 @@ public final class GamepadInputApplier {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
         if (config.isSplitscreenEnabled() && client.options.pauseOnLostFocus) {
             client.options.pauseOnLostFocus = false;
-        }
-
-        LocalPlayer player = client.player;
-        if (player == null || client.gui.screen() != null) {
-            return;
         }
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
@@ -42,6 +43,31 @@ public final class GamepadInputApplier {
         }
 
         InputState state = inputRouter.getState(slot);
+
+        // Allow closing open menus/inventory with B/Circle or Start/Options
+        if (client.gui.screen() != null) {
+            boolean closeNow = (state.pauseMenu && !prevPausePressed) || (state.sneak && !prevBackPressed);
+            prevPausePressed = state.pauseMenu;
+            prevBackPressed = state.sneak;
+            if (closeNow && client.player != null) {
+                client.gui.screen().onClose();
+            }
+            return;
+        }
+
+        LocalPlayer player = client.player;
+        if (player == null) {
+            prevPausePressed = state.pauseMenu;
+            prevBackPressed = state.sneak;
+            return;
+        }
+
+        // Open Pause menu on Start/Options edge
+        if (state.pauseMenu && !prevPausePressed) {
+            client.pauseGame(false);
+        }
+        prevPausePressed = state.pauseMenu;
+        prevBackPressed = state.sneak;
 
         // Camera look (Right Stick)
         if (Math.abs(state.lookDeltaX) > 0.001f || Math.abs(state.lookDeltaY) > 0.001f) {
@@ -59,7 +85,7 @@ public final class GamepadInputApplier {
             hotbarCooldownTicks = 4;
         }
 
-        // Actions mapped cleanly to vanilla KeyMappings
+        // Full vanilla KeyMapping bindings
         client.options.keyUp.setDown(state.moveForward > 0.2f);
         client.options.keyDown.setDown(state.moveForward < -0.2f);
         client.options.keyLeft.setDown(state.moveStrafe > 0.2f);
@@ -69,5 +95,9 @@ public final class GamepadInputApplier {
         client.options.keySprint.setDown(state.sprint);
         client.options.keyAttack.setDown(state.attack);
         client.options.keyUse.setDown(state.useItem);
+        client.options.keyInventory.setDown(state.openInventory);
+        client.options.keySwapOffhand.setDown(state.swapOffhand);
+        client.options.keyDrop.setDown(state.dropItem);
+        client.options.keyTogglePerspective.setDown(state.togglePerspective);
     }
 }

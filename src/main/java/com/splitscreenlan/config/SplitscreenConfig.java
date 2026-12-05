@@ -18,6 +18,10 @@ public final class SplitscreenConfig {
     private boolean aspectRatioCorrection = true;
     private boolean perViewportHud = true;
     private int dividerThicknessPx = 2;
+    private int childMaxRamMb = 768;
+    private int windowGapPx = 2;
+    private boolean showPlayerLabels = true;
+    private boolean autoJoinGuestWindow = true;
     private List<PlayerInputProfile> playerProfiles = new ArrayList<>();
 
     public SplitscreenConfig() {
@@ -89,6 +93,38 @@ public final class SplitscreenConfig {
 
     public void setDividerThicknessPx(int dividerThicknessPx) {
         this.dividerThicknessPx = Math.max(0, Math.min(16, dividerThicknessPx));
+    }
+
+    public int getChildMaxRamMb() {
+        return Math.max(512, Math.min(4096, childMaxRamMb));
+    }
+
+    public void setChildMaxRamMb(int childMaxRamMb) {
+        this.childMaxRamMb = Math.max(512, Math.min(4096, childMaxRamMb));
+    }
+
+    public int getWindowGapPx() {
+        return Math.max(0, Math.min(16, windowGapPx));
+    }
+
+    public void setWindowGapPx(int windowGapPx) {
+        this.windowGapPx = Math.max(0, Math.min(16, windowGapPx));
+    }
+
+    public boolean isShowPlayerLabels() {
+        return showPlayerLabels;
+    }
+
+    public void setShowPlayerLabels(boolean showPlayerLabels) {
+        this.showPlayerLabels = showPlayerLabels;
+    }
+
+    public boolean isAutoJoinGuestWindow() {
+        return autoJoinGuestWindow;
+    }
+
+    public void setAutoJoinGuestWindow(boolean autoJoinGuestWindow) {
+        this.autoJoinGuestWindow = autoJoinGuestWindow;
     }
 
     public List<PlayerInputProfile> getPlayerProfiles() {
