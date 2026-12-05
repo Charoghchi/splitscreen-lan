@@ -171,8 +171,8 @@ public final class SplitscreenOverlayRenderer {
 
         graphics.fill(x - 1, y - 1, x + boxW + 1, y + boxH + 1, 0xCC55AAFF);
         graphics.fill(x, y, x + boxW, y + boxH, 0xCC121822);
-        graphics.centeredText(client.font, line1, guiW / 2, y + 6, 0xFFFFFFFF);
-        graphics.centeredText(client.font, line2, guiW / 2, y + 19, 0xFFAACCEE);
+        graphics.text(client.font, line1, guiW / 2 - w1 / 2, y + 6, 0xFFFFFFFF, true);
+        graphics.text(client.font, line2, guiW / 2 - w2 / 2, y + 19, 0xFFAACCEE, true);
     }
 
     /**
