@@ -6,7 +6,6 @@ import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -76,9 +75,7 @@ public final class GamepadInputApplier {
                 client.options.pauseOnLostFocus = false;
             }
             // Prevent unfocused splitscreen window from dropping FPS (lagging)
-            if (client.options.inactivityFpsLimit().get() != InactivityFpsLimit.MINIMIZED) {
-                client.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
-            }
+            disableUnfocusedFpsThrottle(client);
         }
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
@@ -178,5 +175,21 @@ public final class GamepadInputApplier {
         prevSwapOffhandPressed = state.swapOffhand;
         prevDropPressed = state.dropItem;
         prevPerspectivePressed = state.togglePerspective;
+    }
+
+    private static void disableUnfocusedFpsThrottle(Minecraft client) {
+        try {
+            Object opt = client.options.getClass().getMethod("inactivityFpsLimit").invoke(client.options);
+            Object current = opt.getClass().getMethod("get").invoke(opt);
+            if (current instanceof Enum<?> e && !"MINIMIZED".equals(e.name())) {
+                for (Object constant : e.getDeclaringClass().getEnumConstants()) {
+                    if ("MINIMIZED".equals(((Enum<?>) constant).name())) {
+                        opt.getClass().getMethod("set", Object.class).invoke(opt, constant);
+                        return;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }
