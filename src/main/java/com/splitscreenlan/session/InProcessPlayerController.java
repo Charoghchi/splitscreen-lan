@@ -159,7 +159,7 @@ public final class InProcessPlayerController {
             }
             if (useItem) {
                 // Mount boats, horses, minecarts, etc.
-                player.startRiding(target, true, true);
+                player.startRiding(target, true);
                 player.swing(InteractionHand.MAIN_HAND);
                 return;
             }
