@@ -122,9 +122,29 @@ public final class SplitscreenCameraRenderer {
             } catch (Throwable ignored) {
             }
         }
-        TextureTarget created = new TextureTarget("splitscreen_p" + (slotIndex + 1), width, height, true);
+        TextureTarget created = createTextureTarget("splitscreen_p" + (slotIndex + 1), width, height);
         EXTRA_TARGETS[slotIndex] = created;
         return created;
+    }
+
+    private static TextureTarget createTextureTarget(String label, int width, int height) {
+        try {
+            for (var ctor : TextureTarget.class.getConstructors()) {
+                Class<?>[] params = ctor.getParameterTypes();
+                if (params.length == 4 && params[0] == String.class) {
+                    return (TextureTarget) ctor.newInstance(label, width, height, true);
+                }
+                if (params.length == 5 && params[0] == String.class) {
+                    return (TextureTarget) ctor.newInstance(label, width, height, true, false);
+                }
+                if (params.length == 3 && params[0] == int.class) {
+                    return (TextureTarget) ctor.newInstance(width, height, true);
+                }
+            }
+        } catch (Throwable t) {
+            SplitscreenLanClient.LOGGER.warn("Failed to create TextureTarget: {}", t.getMessage());
+        }
+        return null;
     }
 
     private static void copyToMainTarget(TextureTarget src, RenderTarget dst, ViewportRect vp) {
