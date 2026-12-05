@@ -19,7 +19,7 @@ public final class SplitscreenConfig {
     private boolean perViewportHud = true;
     private int dividerThicknessPx = 2;
     private int childMaxRamMb = 768;
-    private int windowGapPx = 2;
+    private int windowGapPx = 0;
     private boolean showPlayerLabels = true;
     private boolean autoJoinGuestWindow = true;
     private boolean autoLan = true;

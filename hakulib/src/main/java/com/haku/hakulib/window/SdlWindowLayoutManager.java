@@ -19,6 +19,8 @@ public final class SdlWindowLayoutManager {
     private Method mSetWindowBordered;
     private Method mSetWindowPosition;
     private Method mSetWindowSize;
+    private Method mSetWindowAlwaysOnTop;
+    private Method mSetWindowResizable;
     private Method mGetWindowPosition;
     private Method mGetWindowSize;
     private Method mGetPrimaryDisplay;
@@ -37,6 +39,11 @@ public final class SdlWindowLayoutManager {
             mSetWindowBordered = sdlVideo.getMethod("SDL_SetWindowBordered", long.class, boolean.class);
             mSetWindowPosition = sdlVideo.getMethod("SDL_SetWindowPosition", long.class, int.class, int.class);
             mSetWindowSize = sdlVideo.getMethod("SDL_SetWindowSize", long.class, int.class, int.class);
+            try {
+                mSetWindowAlwaysOnTop = sdlVideo.getMethod("SDL_SetWindowAlwaysOnTop", long.class, boolean.class);
+                mSetWindowResizable = sdlVideo.getMethod("SDL_SetWindowResizable", long.class, boolean.class);
+            } catch (Throwable ignored) {
+            }
             try {
                 mGetWindowPosition = sdlVideo.getMethod("SDL_GetWindowPosition", long.class, int[].class, int[].class);
                 mGetWindowSize = sdlVideo.getMethod("SDL_GetWindowSize", long.class, int[].class, int[].class);
@@ -113,6 +120,12 @@ public final class SdlWindowLayoutManager {
                 }
             }
             mSetWindowBordered.invoke(null, sdlWindowHandle, !borderless);
+            if (mSetWindowResizable != null) {
+                mSetWindowResizable.invoke(null, sdlWindowHandle, !borderless);
+            }
+            if (mSetWindowAlwaysOnTop != null) {
+                mSetWindowAlwaysOnTop.invoke(null, sdlWindowHandle, borderless);
+            }
             mSetWindowPosition.invoke(null, sdlWindowHandle, rect.x(), rect.y());
             mSetWindowSize.invoke(null, sdlWindowHandle, rect.width(), rect.height());
             return true;
@@ -133,6 +146,12 @@ public final class SdlWindowLayoutManager {
             return;
         }
         try {
+            if (mSetWindowAlwaysOnTop != null) {
+                mSetWindowAlwaysOnTop.invoke(null, sdlWindowHandle, false);
+            }
+            if (mSetWindowResizable != null) {
+                mSetWindowResizable.invoke(null, sdlWindowHandle, true);
+            }
             mSetWindowBordered.invoke(null, sdlWindowHandle, true);
             if (savedBounds != null) {
                 mSetWindowPosition.invoke(null, sdlWindowHandle, savedBounds[0], savedBounds[1]);
