@@ -42,6 +42,8 @@ public final class SdlWindowLayoutManager {
             try {
                 mSetWindowAlwaysOnTop = sdlVideo.getMethod("SDL_SetWindowAlwaysOnTop", long.class, boolean.class);
                 mSetWindowResizable = sdlVideo.getMethod("SDL_SetWindowResizable", long.class, boolean.class);
+                mSetWindowFullscreen = sdlVideo.getMethod("SDL_SetWindowFullscreen", long.class, boolean.class);
+                mRestoreWindow = sdlVideo.getMethod("SDL_RestoreWindow", long.class);
             } catch (Throwable ignored) {
             }
             try {
@@ -117,6 +119,15 @@ public final class SdlWindowLayoutManager {
                 mGetWindowSize.invoke(null, sdlWindowHandle, pw, ph);
                 if (pw[0] > 0 && ph[0] > 0) {
                     savedBounds = new int[]{px[0], py[0], pw[0], ph[0]};
+                }
+            }
+            // Ensure window is neither fullscreen nor maximized so SDL_SetWindowPosition/Size always snap cleanly
+            if (borderless) {
+                if (mSetWindowFullscreen != null) {
+                    mSetWindowFullscreen.invoke(null, sdlWindowHandle, false);
+                }
+                if (mRestoreWindow != null) {
+                    mRestoreWindow.invoke(null, sdlWindowHandle);
                 }
             }
             mSetWindowBordered.invoke(null, sdlWindowHandle, !borderless);

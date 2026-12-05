@@ -16,10 +16,12 @@ import java.lang.reflect.Method;
 public final class LanSplitscreenBridge {
     private String lanHost = "127.0.0.1";
     private int lanPort = -1;
+    private boolean autoPublishAttempted = false;
 
     public void tick(Minecraft client) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
         if (client == null || client.level == null) {
+            autoPublishAttempted = false;
             return;
         }
 
@@ -28,7 +30,8 @@ public final class LanSplitscreenBridge {
             return;
         }
 
-        if (config.isAutoLan() && !server.isPublished()) {
+        if (config.isAutoLan() && !server.isPublished() && !autoPublishAttempted) {
+            autoPublishAttempted = true;
             ensureLanPublished(client);
         }
 
@@ -62,31 +65,21 @@ public final class LanSplitscreenBridge {
         int port = HttpUtil.getAvailablePort();
         GameType gameType = server.getDefaultGameType();
         try {
-            for (Method m : server.getClass().getMethods()) {
-                if ("publishServer".equals(m.getName())) {
-                    Class<?>[] params = m.getParameterTypes();
-                    Object res = null;
-                    if (params.length == 3) {
-                        res = m.invoke(server, gameType, false, port);
-                    } else if (params.length == 4) {
-                        res = m.invoke(server, gameType, false, port, false);
-                    }
-                    if (Boolean.TRUE.equals(res) || server.isPublished()) {
-                        this.lanHost = "127.0.0.1";
-                        this.lanPort = server.getPort() > 0 ? server.getPort() : port;
-                        SplitscreenLanClient.LOGGER.info("Auto-published world to LAN on 127.0.0.1:{}", this.lanPort);
-                        return this.lanPort;
-                    }
-                }
+            if (server.publishServer(gameType, false, port)) {
+                this.lanHost = "127.0.0.1";
+                this.lanPort = server.getPort() > 0 ? server.getPort() : port;
+                SplitscreenLanClient.LOGGER.info("Auto-published world to LAN on 127.0.0.1:{}", this.lanPort);
+                return this.lanPort;
             }
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.warn("Auto-publish LAN failed (open to LAN manually if needed): {}", t.getMessage());
+            SplitscreenLanClient.LOGGER.warn("Direct publishServer failed: {}", t.getMessage());
         }
         return this.lanPort;
     }
 
     public void reset() {
         this.lanPort = -1;
+        this.autoPublishAttempted = false;
     }
 
     public boolean isLanReady() {

@@ -38,6 +38,8 @@ public final class SplitscreenOverlayRenderer {
         // 1. Console-style Controller Join Prompt (always visible when an unassigned controller presses a button)
         if (ControllerJoinPromptManager.hasActivePrompt()) {
             renderJoinPrompt(graphics, client, ControllerJoinPromptManager.getPendingDeviceName());
+        } else if (ControllerJoinPromptManager.hasLaunchingBanner()) {
+            renderLaunchingBanner(graphics, client, ControllerJoinPromptManager.getLaunchingPlayerName());
         }
 
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
@@ -151,6 +153,26 @@ public final class SplitscreenOverlayRenderer {
             g.fill(x + 7, y + 4, x + 8, y + 5, c);
             g.fill(x + 7, y + 6, x + 8, y + 7, c);
         }
+    }
+
+    private static void renderLaunchingBanner(GuiGraphicsExtractor graphics, Minecraft client, String playerName) {
+        int guiW = client.getWindow().getGuiScaledWidth();
+        int dots = (int) ((System.currentTimeMillis() / 400L) % 4L);
+        String dotStr = ".".repeat(dots);
+        Component line1 = Component.literal("Joining " + playerName + dotStr);
+        Component line2 = Component.literal("Please wait while the player window opens");
+
+        int w1 = client.font.width(line1);
+        int w2 = client.font.width(line2);
+        int boxW = Math.max(w1, w2) + 24;
+        int boxH = 34;
+        int x = (guiW - boxW) / 2;
+        int y = 14;
+
+        graphics.fill(x - 1, y - 1, x + boxW + 1, y + boxH + 1, 0xCC55AAFF);
+        graphics.fill(x, y, x + boxW, y + boxH, 0xCC121822);
+        graphics.centeredText(client.font, line1, guiW / 2, y + 6, 0xFFFFFFFF);
+        graphics.centeredText(client.font, line2, guiW / 2, y + 19, 0xFFAACCEE);
     }
 
     /**

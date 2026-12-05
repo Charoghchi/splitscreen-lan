@@ -89,7 +89,8 @@ public final class JoinPlayerNameScreen extends Screen {
         profile.setSdlDeviceIndex(sdlDeviceIndex);
         SplitscreenLanClient.getConfigManager().save();
 
-        // Auto-publish LAN and launch lightweight real player session (100% real player, zero NPCs, 500+ mods safe)
+        // Auto-publish LAN, show "Please wait" banner, and launch lightweight real player session
+        com.splitscreenlan.client.ControllerJoinPromptManager.showLaunchingBanner(chosenName);
         int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().ensureLanPublished(this.minecraft);
         SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
 

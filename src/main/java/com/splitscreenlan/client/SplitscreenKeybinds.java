@@ -115,6 +115,9 @@ public final class SplitscreenKeybinds {
                 client.options.pauseOnLostFocus = false;
             }
             if (currentPeers != lastPeerCount) {
+                if (currentPeers > lastPeerCount) {
+                    ControllerJoinPromptManager.clearLaunchingBanner();
+                }
                 lastPeerCount = currentPeers;
                 SplitscreenWindowController.syncWindowLayout(client);
             }

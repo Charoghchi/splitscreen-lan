@@ -23,8 +23,28 @@ public final class ControllerJoinPromptManager {
     private static int promptAgeTicks = 0;
     private static int dismissCooldownTicks = 0;
     private static int refreshTickCounter = 0;
+    private static String launchingPlayerName = null;
+    private static int launchingBannerTicks = 0;
 
     private ControllerJoinPromptManager() {
+    }
+
+    public static void showLaunchingBanner(String playerName) {
+        launchingPlayerName = (playerName != null && !playerName.isBlank()) ? playerName : "Player";
+        launchingBannerTicks = 20 * 25; // Auto-clear after 25s max, or immediately when peer connects
+    }
+
+    public static void clearLaunchingBanner() {
+        launchingPlayerName = null;
+        launchingBannerTicks = 0;
+    }
+
+    public static boolean hasLaunchingBanner() {
+        return launchingPlayerName != null && launchingBannerTicks > 0;
+    }
+
+    public static String getLaunchingPlayerName() {
+        return launchingPlayerName != null ? launchingPlayerName : "";
     }
 
     public static boolean hasActivePrompt() {
@@ -36,8 +56,15 @@ public final class ControllerJoinPromptManager {
     }
 
     public static void tick(Minecraft client) {
+        if (launchingBannerTicks > 0) {
+            launchingBannerTicks--;
+            if (launchingBannerTicks == 0) {
+                launchingPlayerName = null;
+            }
+        }
         if (client.level == null || client.player == null) {
             clearPrompt();
+            clearLaunchingBanner();
             return;
         }
 
