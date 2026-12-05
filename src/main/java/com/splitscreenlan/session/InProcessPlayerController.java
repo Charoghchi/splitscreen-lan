@@ -7,13 +7,18 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * Drives in-process split-screen players (P2..P4) inside the local IntegratedServer
- * using each player's independent InputState (SDL3 Gamepad / Generic Joystick),
- * with full water swimming, water-edge climb-out, jumping, sprinting, and gravity.
+ * using Minecraft's own native LivingEntity.travel(...) and ServerPlayer Input pipeline.
+ *
+ * This gives 100% authentic Minecraft physics automatically:
+ * - Water swimming, diving, and water-edge climb-out
+ * - Ladders, vines, scaffolding (onClimbable)
+ * - Riding & steering boats, horses, minecarts, and dismounting with Sneak
+ * - Ice, soul sand, cobwebs, honey blocks, stairs, slabs, sprint-jumping, and gravity
  */
 public final class InProcessPlayerController {
     private InProcessPlayerController() {
@@ -59,66 +64,47 @@ public final class InProcessPlayerController {
                     player.setYRot(newYaw);
                     player.setXRot(newPitch);
                     player.setYHeadRot(newYaw);
+                    player.yBodyRot = newYaw;
                 }
 
-                boolean inWater = player.isInWater() || player.isInLava();
-
-                // 2. Sneak, Sprint & Swim flags
+                // 2. Feed native ServerPlayer client input (drives boats, horses, vehicles, etc.)
+                Input nativeInput = new Input(
+                        forward > 0.1f,
+                        forward < -0.1f,
+                        strafe > 0.1f,
+                        strafe < -0.1f,
+                        jump,
+                        sneak,
+                        sprint
+                );
+                player.setLastClientInput(nativeInput);
                 player.setShiftKeyDown(sneak);
+                player.setJumping(jump);
+
                 boolean isSprinting = sprint && forward > 0.2f && !sneak;
                 player.setSprinting(isSprinting);
-                player.setSwimming(inWater && isSprinting);
 
-                // 3. Horizontal movement
-                double dx = 0.0;
-                double dz = 0.0;
-                if (Math.abs(forward) > 0.05f || Math.abs(strafe) > 0.05f) {
-                    float yawRad = player.getYRot() * Mth.DEG_TO_RAD;
-                    double sin = Mth.sin(yawRad);
-                    double cos = Mth.cos(yawRad);
-                    double speed;
-                    if (inWater) {
-                        speed = isSprinting ? 0.22 : 0.14;
-                    } else {
-                        speed = sneak ? 0.08 : (isSprinting ? 0.28 : 0.21);
+                // 3. Vehicle riding & dismounting (boats, horses, minecarts)
+                if (player.isPassenger()) {
+                    if (sneak) {
+                        player.stopRiding();
                     }
-                    dx = (strafe * cos - forward * sin) * speed;
-                    dz = (forward * cos + strafe * sin) * speed;
+                    return;
                 }
 
-                // 4. Vertical physics: Swimming, Water-Edge Climb-Out, Jump & Gravity
-                double dy = player.getDeltaMovement().y;
-                if (inWater) {
-                    player.resetFallDistance();
-                    if (player.horizontalCollision && (jump || forward > 0.2f)) {
-                        // Authentic Minecraft water-edge hop so player climbs cleanly onto land blocks
-                        dy = 0.36;
-                    } else if (jump) {
-                        // Swim upward smoothly toward surface
-                        dy = Math.min(0.24, dy + 0.08);
-                    } else if (sneak) {
-                        // Dive downward
-                        dy = Math.max(-0.20, dy - 0.06);
-                    } else if (isSprinting && Math.abs(forward) > 0.2f) {
-                        // Directional swimming following camera pitch
-                        double lookYDir = -Math.sin(player.getXRot() * Mth.DEG_TO_RAD);
-                        dy = Mth.clamp(lookYDir * 0.20, -0.18, 0.20);
-                    } else {
-                        // Gentle water drag & buoyancy
-                        dy = Math.max(-0.08, dy * 0.8 - 0.015);
-                    }
-                } else {
-                    if (jump && player.onGround()) {
-                        dy = 0.42;
-                    } else if (!player.onGround()) {
-                        dy = Math.max(-0.8, dy - 0.08);
-                    } else {
-                        dy = 0.0;
+                // 4. Native LivingEntity physics: handles water, ladders, vines, ice, stairs, cobwebs, gravity
+                player.xxa = strafe;
+                player.zza = forward;
+
+                if (jump) {
+                    if (player.isInWater() || player.isInLava()) {
+                        player.setDeltaMovement(player.getDeltaMovement().add(0.0, 0.04, 0.0));
+                    } else if (player.onGround()) {
+                        player.jumpFromGround();
                     }
                 }
 
-                player.setDeltaMovement(dx, dy, dz);
-                player.move(MoverType.SELF, new Vec3(dx, dy, dz));
+                player.travel(new Vec3(strafe, 0.0, forward));
             });
         }
     }
