@@ -64,16 +64,34 @@ public final class LanSplitscreenBridge {
 
         int port = HttpUtil.getAvailablePort();
         GameType gameType = server.getDefaultGameType();
-        try {
-            if (server.publishServer(gameType, false, port)) {
-                this.lanHost = "127.0.0.1";
-                this.lanPort = server.getPort() > 0 ? server.getPort() : port;
-                SplitscreenLanClient.LOGGER.info("Auto-published world to LAN on 127.0.0.1:{}", this.lanPort);
-                return this.lanPort;
+        this.lanHost = "127.0.0.1";
+        this.lanPort = port;
+        server.execute(() -> {
+            if (server.isPublished()) {
+                this.lanPort = server.getPort();
+                return;
             }
-        } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.warn("Direct publishServer failed: {}", t.getMessage());
-        }
+            try {
+                for (Method m : server.getClass().getMethods()) {
+                    if ("publishServer".equals(m.getName())) {
+                        Class<?>[] params = m.getParameterTypes();
+                        if (params.length == 3) {
+                            m.invoke(server, gameType, false, port);
+                            break;
+                        } else if (params.length == 4) {
+                            m.invoke(server, gameType, false, port, false);
+                            break;
+                        }
+                    }
+                }
+                if (server.isPublished() && server.getPort() > 0) {
+                    this.lanPort = server.getPort();
+                    SplitscreenLanClient.LOGGER.info("Auto-published world to LAN on 127.0.0.1:{}", this.lanPort);
+                }
+            } catch (Throwable t) {
+                SplitscreenLanClient.LOGGER.warn("Auto-publish LAN failed: {}", t.getMessage());
+            }
+        });
         return this.lanPort;
     }
 
