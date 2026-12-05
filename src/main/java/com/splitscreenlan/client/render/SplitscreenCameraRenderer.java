@@ -48,7 +48,7 @@ public final class SplitscreenCameraRenderer {
             return;
         }
 
-        RenderTarget mainTarget = client.getMainRenderTarget();
+        RenderTarget mainTarget = gameRenderer.mainRenderTarget();
         if (mainTarget == null) {
             return;
         }

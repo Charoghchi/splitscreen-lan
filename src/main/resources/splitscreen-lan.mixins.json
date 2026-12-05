@@ -4,8 +4,7 @@
   "package": "com.splitscreenlan.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "GameRendererMixin",
-    "MinecraftRenderTargetMixin"
+    "GameRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
