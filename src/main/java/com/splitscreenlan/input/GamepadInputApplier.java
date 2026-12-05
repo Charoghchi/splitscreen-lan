@@ -6,22 +6,26 @@ import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Applies polled SDL3 Gamepad / Generic Joystick InputState to this instance's assigned player slot (P1..P4).
- * Full console-style controller bindings:
- * - Left Stick: Move, Right Stick: Smooth Camera Look
- * - A/Cross: Jump, B/Circle: Sneak / Close Screen, L3: Sprint
- * - R2: Attack/Mine, L2: Use/Place/Interact, L1/R1: Hotbar Prev/Next
- * - Y/Triangle: Inventory, X/Square or D-Pad Left: Swap Offhand
- * - D-Pad Down: Drop Item, D-Pad Up: Toggle Camera Perspective (F5), Start/Options: Pause Menu
+ * Uses both KeyMapping.setDown(...) (for continuous movement/mining/holding) AND
+ * KeyMapping.click(...) on rising edges (for instant actions: attack, use/place, inventory,
+ * swap offhand, drop item, toggle perspective F5, and pause menu).
  */
 public final class GamepadInputApplier {
     private static int hotbarCooldownTicks = 0;
     private static boolean prevPausePressed = false;
     private static boolean prevBackPressed = false;
+    private static boolean prevAttackPressed = false;
+    private static boolean prevUsePressed = false;
+    private static boolean prevInventoryPressed = false;
+    private static boolean prevSwapOffhandPressed = false;
+    private static boolean prevDropPressed = false;
+    private static boolean prevPerspectivePressed = false;
 
     private GamepadInputApplier() {
     }
@@ -85,7 +89,7 @@ public final class GamepadInputApplier {
             hotbarCooldownTicks = 4;
         }
 
-        // Full vanilla KeyMapping bindings
+        // Continuous movement & hold bindings
         client.options.keyUp.setDown(state.moveForward > 0.2f);
         client.options.keyDown.setDown(state.moveForward < -0.2f);
         client.options.keyLeft.setDown(state.moveStrafe > 0.2f);
@@ -95,9 +99,32 @@ public final class GamepadInputApplier {
         client.options.keySprint.setDown(state.sprint);
         client.options.keyAttack.setDown(state.attack);
         client.options.keyUse.setDown(state.useItem);
-        client.options.keyInventory.setDown(state.openInventory);
-        client.options.keySwapOffhand.setDown(state.swapOffhand);
-        client.options.keyDrop.setDown(state.dropItem);
-        client.options.keyTogglePerspective.setDown(state.togglePerspective);
+
+        // Rising-edge clicks so Minecraft's consumeClick() triggers immediately for all actions
+        if (state.attack && !prevAttackPressed) {
+            KeyMapping.click(client.options.keyAttack.getDefaultKey());
+        }
+        if (state.useItem && !prevUsePressed) {
+            KeyMapping.click(client.options.keyUse.getDefaultKey());
+        }
+        if (state.openInventory && !prevInventoryPressed) {
+            KeyMapping.click(client.options.keyInventory.getDefaultKey());
+        }
+        if (state.swapOffhand && !prevSwapOffhandPressed) {
+            KeyMapping.click(client.options.keySwapOffhand.getDefaultKey());
+        }
+        if (state.dropItem && !prevDropPressed) {
+            KeyMapping.click(client.options.keyDrop.getDefaultKey());
+        }
+        if (state.togglePerspective && !prevPerspectivePressed) {
+            KeyMapping.click(client.options.keyTogglePerspective.getDefaultKey());
+        }
+
+        prevAttackPressed = state.attack;
+        prevUsePressed = state.useItem;
+        prevInventoryPressed = state.openInventory;
+        prevSwapOffhandPressed = state.swapOffhand;
+        prevDropPressed = state.dropItem;
+        prevPerspectivePressed = state.togglePerspective;
     }
 }

@@ -1,5 +1,8 @@
 package com.splitscreenlan.config;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Per-player input configuration.
  * Every player (1..4) can independently choose Keyboard & Mouse or any SDL Gamepad/Controller.
@@ -13,6 +16,7 @@ public final class PlayerInputProfile {
     private float deadzone;
     private float lookSensitivity;
     private boolean invertY;
+    private Map<String, Integer> buttonBindings = new HashMap<>();
 
     public PlayerInputProfile() {
         this(0, "Player1", InputDeviceType.KEYBOARD_MOUSE, -1);
@@ -91,5 +95,24 @@ public final class PlayerInputProfile {
 
     public void setInvertY(boolean invertY) {
         this.invertY = invertY;
+    }
+
+    public Map<String, Integer> getButtonBindings() {
+        if (buttonBindings == null) {
+            buttonBindings = new HashMap<>();
+        }
+        return buttonBindings;
+    }
+
+    public int getBinding(String actionKey, int defaultButton) {
+        return getButtonBindings().getOrDefault(actionKey, defaultButton);
+    }
+
+    public void setBinding(String actionKey, int buttonIndex) {
+        getButtonBindings().put(actionKey, buttonIndex);
+    }
+
+    public void resetBindings() {
+        getButtonBindings().clear();
     }
 }

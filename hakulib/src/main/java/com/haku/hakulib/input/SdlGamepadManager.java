@@ -233,6 +233,39 @@ public final class SdlGamepadManager {
         return isStandardOrGenericButtonPressed(deviceIndex, SDL_GAMEPAD_BUTTON_EAST, 1);
     }
 
+    public int getFirstPressedButtonIndex(int deviceIndex) {
+        if (!initialized) {
+            initialize();
+        }
+        if (deviceIndex < 0 || deviceIndex >= connectedGamepads.size()) {
+            return -1;
+        }
+        ConnectedGamepad pad = connectedGamepads.get(deviceIndex);
+        if (pad.isStandardGamepad()) {
+            long handle = openGamepadHandles.getOrDefault(pad.instanceId(), 0L);
+            if (handle == 0L) {
+                return -1;
+            }
+            for (int b = 0; b <= 15; b++) {
+                if (readGamepadButton(handle, b)) {
+                    return b;
+                }
+            }
+            return -1;
+        } else {
+            long handle = openJoystickHandles.getOrDefault(pad.instanceId(), 0L);
+            if (handle == 0L) {
+                return -1;
+            }
+            for (int b = 0; b < 16; b++) {
+                if (readJoystickButton(handle, b)) {
+                    return b;
+                }
+            }
+            return -1;
+        }
+    }
+
     public boolean isAnyButtonPressed(int deviceIndex) {
         if (!initialized) {
             initialize();

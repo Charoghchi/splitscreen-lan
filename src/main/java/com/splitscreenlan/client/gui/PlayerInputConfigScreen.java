@@ -103,6 +103,17 @@ public final class PlayerInputConfigScreen extends Screen {
                     btn.setMessage(invertYLabel());
                 }
         ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
+        y += stepY;
+
+        // Controller Button Remapping Screen
+        addRenderableWidget(Button.builder(
+                Component.literal("Controller Controls..."),
+                btn -> {
+                    if (this.minecraft != null) {
+                        this.minecraft.gui.setScreen(new ControllerBindingsScreen(this, profile));
+                    }
+                }
+        ).bounds(centerX - buttonWidth / 2, y, buttonWidth, rowH).build());
 
         // Done
         addRenderableWidget(Button.builder(
