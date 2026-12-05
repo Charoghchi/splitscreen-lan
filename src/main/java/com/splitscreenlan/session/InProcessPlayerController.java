@@ -78,14 +78,7 @@ public final class InProcessPlayerController {
                     player.yBodyRot = newYaw;
                 }
 
-                // 2. Hotbar slot cycling (L1 / R1)
-                if (hotbarDelta != 0) {
-                    int currentSlot = player.getInventory().getSelectedSlot();
-                    int nextSlot = Math.floorMod(currentSlot + hotbarDelta, 9);
-                    player.getInventory().setSelectedSlot(nextSlot);
-                }
-
-                // 3. Feed native ServerPlayer client input (drives boats, horses, vehicles, etc.)
+                // 2. Feed native ServerPlayer client input (drives boats, horses, vehicles, etc.)
                 Input nativeInput = new Input(
                         forward > 0.1f,
                         forward < -0.1f,
@@ -120,8 +113,7 @@ public final class InProcessPlayerController {
                 }
 
                 // 6. Native LivingEntity physics with authentic player movement speed
-                float moveSpeed = (float) player.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                player.setSpeed(moveSpeed);
+                player.setSpeed(isSprinting ? 0.13f : 0.10f);
                 player.xxa = strafe;
                 player.zza = forward;
 
