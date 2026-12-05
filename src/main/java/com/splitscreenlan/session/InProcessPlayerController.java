@@ -7,20 +7,29 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Drives in-process split-screen players (P2..P4) inside the local IntegratedServer
- * using Minecraft's own native LivingEntity.travel(...) and ServerPlayer Input pipeline.
- *
- * This gives 100% authentic Minecraft physics automatically:
- * - Water swimming, diving, and water-edge climb-out
- * - Ladders, vines, scaffolding (onClimbable)
- * - Riding & steering boats, horses, minecarts, and dismounting with Sneak
- * - Ice, soul sand, cobwebs, honey blocks, stairs, slabs, sprint-jumping, and gravity
+ * using Minecraft's native LivingEntity.travel(), ServerPlayer Input pipeline,
+ * and full block/entity interaction (attack, mine, place, mount boats/horses, hotbar scroll).
  */
 public final class InProcessPlayerController {
+    private static final Map<Integer, Integer> ACTION_COOLDOWNS = new ConcurrentHashMap<>();
+
     private InProcessPlayerController() {
     }
 
@@ -40,7 +49,8 @@ public final class InProcessPlayerController {
             if (!session.isActive() || session.getSlotIndex() <= 0) {
                 continue;
             }
-            InputState state = inputRouter.getState(session.getSlotIndex());
+            int slot = session.getSlotIndex();
+            InputState state = inputRouter.getState(slot);
             String username = session.getUsername();
 
             float forward = state.moveForward;
@@ -50,6 +60,9 @@ public final class InProcessPlayerController {
             boolean jump = state.jump;
             boolean sneak = state.sneak;
             boolean sprint = state.sprint;
+            boolean attack = state.attack;
+            boolean useItem = state.useItem;
+            int hotbarDelta = state.hotbarDelta;
 
             server.execute(() -> {
                 ServerPlayer player = server.getPlayerList().getPlayerByName(username);
@@ -67,7 +80,14 @@ public final class InProcessPlayerController {
                     player.yBodyRot = newYaw;
                 }
 
-                // 2. Feed native ServerPlayer client input (drives boats, horses, vehicles, etc.)
+                // 2. Hotbar slot cycling (L1 / R1)
+                if (hotbarDelta != 0) {
+                    int currentSlot = player.getInventory().getSelectedSlot();
+                    int nextSlot = Math.floorMod(currentSlot + hotbarDelta, 9);
+                    player.getInventory().setSelectedSlot(nextSlot);
+                }
+
+                // 3. Feed native ServerPlayer client input (drives boats, horses, vehicles, etc.)
                 Input nativeInput = new Input(
                         forward > 0.1f,
                         forward < -0.1f,
@@ -84,7 +104,16 @@ public final class InProcessPlayerController {
                 boolean isSprinting = sprint && forward > 0.2f && !sneak;
                 player.setSprinting(isSprinting);
 
-                // 3. Vehicle riding & dismounting (boats, horses, minecarts)
+                // 4. Attack / Mine (R2) and Use / Place / Mount Boat or Horse (L2)
+                int cooldown = ACTION_COOLDOWNS.getOrDefault(slot, 0);
+                if (cooldown > 0) {
+                    ACTION_COOLDOWNS.put(slot, cooldown - 1);
+                } else if (attack || useItem) {
+                    handleInteraction(player, attack, useItem);
+                    ACTION_COOLDOWNS.put(slot, 5);
+                }
+
+                // 5. Vehicle riding & dismounting (boats, horses, minecarts)
                 if (player.isPassenger()) {
                     if (sneak) {
                         player.stopRiding();
@@ -92,7 +121,9 @@ public final class InProcessPlayerController {
                     return;
                 }
 
-                // 4. Native LivingEntity physics: handles water, ladders, vines, ice, stairs, cobwebs, gravity
+                // 6. Native LivingEntity physics with authentic player movement speed
+                float moveSpeed = (float) player.getAttributeValue(Attributes.MOVEMENT_SPEED);
+                player.setSpeed(moveSpeed);
                 player.xxa = strafe;
                 player.zza = forward;
 
@@ -106,6 +137,50 @@ public final class InProcessPlayerController {
 
                 player.travel(new Vec3(strafe, 0.0, forward));
             });
+        }
+    }
+
+    private static void handleInteraction(ServerPlayer player, boolean attack, boolean useItem) {
+        double reach = 4.5;
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 lookVec = player.getLookAngle();
+        Vec3 endPos = eyePos.add(lookVec.scale(reach));
+        AABB searchBox = player.getBoundingBox().expandTowards(lookVec.scale(reach)).inflate(1.0);
+
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                player,
+                eyePos,
+                endPos,
+                searchBox,
+                e -> !e.isSpectator() && e.isPickable(),
+                reach * reach
+        );
+
+        if (entityHit != null) {
+            Entity target = entityHit.getEntity();
+            if (attack) {
+                player.attack(target);
+                player.swing(InteractionHand.MAIN_HAND);
+                return;
+            }
+            if (useItem) {
+                // Mounts boats/horses/minecarts, trades with villagers, feeds animals
+                player.interactOn(target, InteractionHand.MAIN_HAND);
+                player.swing(InteractionHand.MAIN_HAND);
+                return;
+            }
+        }
+
+        HitResult blockHit = player.pick(reach, 0.0f, false);
+        if (blockHit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
+            if (attack) {
+                player.gameMode.destroyBlock(bhr.getBlockPos());
+                player.swing(InteractionHand.MAIN_HAND);
+            } else if (useItem) {
+                ItemStack held = player.getMainHandItem();
+                player.gameMode.useItemOn(player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
+                player.swing(InteractionHand.MAIN_HAND);
+            }
         }
     }
 }
