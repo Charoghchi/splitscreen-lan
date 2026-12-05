@@ -153,7 +153,7 @@ public final class InProcessPlayerController {
 
         if (target != null) {
             if (attack) {
-                player.attack(target);
+                tryAttackEntity(player, target);
                 player.swing(InteractionHand.MAIN_HAND);
                 return;
             }
@@ -193,6 +193,14 @@ public final class InProcessPlayerController {
                     return;
                 }
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void tryAttackEntity(ServerPlayer player, Entity target) {
+        try {
+            var m = player.getClass().getMethod("attack", Entity.class);
+            m.invoke(player, target);
         } catch (Throwable ignored) {
         }
     }
