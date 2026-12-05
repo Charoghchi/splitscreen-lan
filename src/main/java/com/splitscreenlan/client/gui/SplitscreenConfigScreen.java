@@ -121,22 +121,32 @@ public final class SplitscreenConfigScreen extends Screen {
         ).bounds(rightX, y, colW, rowH).build());
         y += stepY;
 
-        // Row 4: Player Labels | Refresh Detected Devices
+        // Row 4: Auto-LAN | Player Labels
+        addRenderableWidget(Button.builder(
+                Component.literal("Auto-LAN: " + (config.isAutoLan() ? "ON" : "OFF")),
+                btn -> {
+                    config.setAutoLan(!config.isAutoLan());
+                    btn.setMessage(Component.literal("Auto-LAN: " + (config.isAutoLan() ? "ON" : "OFF")));
+                }
+        ).bounds(leftX, y, colW, rowH).build());
+
         addRenderableWidget(Button.builder(
                 Component.literal("Player Labels: " + (config.isShowPlayerLabels() ? "ON" : "OFF")),
                 btn -> {
                     config.setShowPlayerLabels(!config.isShowPlayerLabels());
                     btn.setMessage(Component.literal("Player Labels: " + (config.isShowPlayerLabels() ? "ON" : "OFF")));
                 }
-        ).bounds(leftX, y, colW, rowH).build());
+        ).bounds(rightX, y, colW, rowH).build());
+        y += stepY;
 
+        // Row 5: Refresh Detected Devices (full width)
         addRenderableWidget(Button.builder(
                 Component.literal("Refresh Devices (" + gamepadManager.getConnectedGamepads().size() + ")"),
                 btn -> {
                     gamepadManager.refreshDevices();
                     rebuildWidgets();
                 }
-        ).bounds(rightX, y, colW, rowH).build());
+        ).bounds(leftX, y, colW * 2 + gap, rowH).build());
         y += stepY + 8;
 
         // Compact Per-Player Input rows (only real detected devices) + Edit + Remove (for P2..P4)

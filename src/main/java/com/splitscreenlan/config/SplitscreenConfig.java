@@ -22,6 +22,7 @@ public final class SplitscreenConfig {
     private int windowGapPx = 2;
     private boolean showPlayerLabels = true;
     private boolean autoJoinGuestWindow = true;
+    private boolean autoLan = true;
     private List<PlayerInputProfile> playerProfiles = new ArrayList<>();
 
     public SplitscreenConfig() {
@@ -125,6 +126,14 @@ public final class SplitscreenConfig {
 
     public void setAutoJoinGuestWindow(boolean autoJoinGuestWindow) {
         this.autoJoinGuestWindow = autoJoinGuestWindow;
+    }
+
+    public boolean isAutoLan() {
+        return autoLan;
+    }
+
+    public void setAutoLan(boolean autoLan) {
+        this.autoLan = autoLan;
     }
 
     public List<PlayerInputProfile> getPlayerProfiles() {

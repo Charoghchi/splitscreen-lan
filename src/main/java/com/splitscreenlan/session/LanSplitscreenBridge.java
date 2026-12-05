@@ -19,18 +19,26 @@ public final class LanSplitscreenBridge {
 
     public void tick(Minecraft client) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
-        if (!config.isSplitscreenEnabled() || client.level == null) {
+        if (client == null || client.level == null) {
             return;
         }
 
         IntegratedServer server = client.getSingleplayerServer();
-        if (server != null && server.isPublished()) {
+        if (server == null) {
+            return;
+        }
+
+        if (config.isAutoLan() && !server.isPublished()) {
+            ensureLanPublished(client);
+        }
+
+        if (server.isPublished()) {
             int port = server.getPort();
             if (port > 0 && port != this.lanPort) {
                 this.lanHost = "127.0.0.1";
                 this.lanPort = port;
             }
-        } else if (server != null) {
+        } else {
             this.lanPort = -1;
         }
     }
