@@ -41,14 +41,43 @@ public final class SplitscreenOverlayRenderer {
             return;
         }
 
-        int slotIndex = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
-        PlayerInputProfile profile = config.getProfile(slotIndex);
-        String displayName = (profile.getPlayerName() != null && !profile.getPlayerName().isBlank())
-                ? profile.getPlayerName()
-                : ("P" + (slotIndex + 1));
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        var viewports = SplitscreenLanClient.getViewportManager().computeViewports(width, height);
 
-        // Clean top-left player name with drop shadow (Horizon style)
-        graphics.text(client.font, Component.literal(displayName), 6, 6, 0xFFFFFFFF, true);
+        // Draw crisp 2px divider line(s) between viewports (no outer screen borders)
+        int dividerColor = 0xFF000000;
+        if (viewports.size() == 2) {
+            var v0 = viewports.get(0);
+            var v1 = viewports.get(1);
+            if (v1.x() > v0.x()) {
+                // Vertical split (Left / Right)
+                int divX = v0.x() + v0.width();
+                graphics.fill(divX - 1, 0, divX + 1, height, dividerColor);
+            } else {
+                // Horizontal split (Top / Bottom)
+                int divY = v0.y() + v0.height();
+                graphics.fill(0, divY - 1, width, divY + 1, dividerColor);
+            }
+        } else if (viewports.size() >= 3) {
+            int midX = width / 2;
+            int midY = height / 2;
+            graphics.fill(midX - 1, 0, midX + 1, height, dividerColor);
+            graphics.fill(0, midY - 1, width, midY + 1, dividerColor);
+        }
+
+        for (var vp : viewports) {
+            if (!vp.isValid()) {
+                continue;
+            }
+            PlayerInputProfile profile = config.getProfile(vp.playerIndex());
+            String displayName = (profile.getPlayerName() != null && !profile.getPlayerName().isBlank())
+                    ? profile.getPlayerName()
+                    : ("P" + (vp.playerIndex() + 1));
+
+            // Clean top-left player name with drop shadow inside each viewport
+            graphics.text(client.font, Component.literal(displayName), vp.x() + 6, vp.y() + 6, 0xFFFFFFFF, true);
+        }
     }
 
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {

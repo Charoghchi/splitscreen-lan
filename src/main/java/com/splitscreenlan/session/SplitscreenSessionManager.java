@@ -30,7 +30,6 @@ public final class SplitscreenSessionManager {
         this.inputRouter = inputRouter;
         this.lanBridge = new LanSplitscreenBridge();
         this.udpCoordinator = new SplitscreenUdpCoordinator();
-        this.udpCoordinator.start();
         this.inProcessSessionManager = new InProcessSessionManager();
         List<PlayerSlot> list = new ArrayList<>(SplitscreenConfig.MAX_PLAYERS);
         for (int i = 0; i < SplitscreenConfig.MAX_PLAYERS; i++) {

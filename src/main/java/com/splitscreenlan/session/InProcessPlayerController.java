@@ -12,7 +12,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Drives in-process split-screen players (P2..P4) inside the local IntegratedServer
- * using each player's independent InputState (SDL3 Gamepad / Generic Joystick).
+ * using each player's independent InputState (SDL3 Gamepad / Generic Joystick),
+ * with full water swimming, water-edge climb-out, jumping, sprinting, and gravity.
  */
 public final class InProcessPlayerController {
     private InProcessPlayerController() {
@@ -60,30 +61,60 @@ public final class InProcessPlayerController {
                     player.setYHeadRot(newYaw);
                 }
 
-                // 2. Sneak & Sprint flags
-                player.setShiftKeyDown(sneak);
-                player.setSprinting(sprint && forward > 0.2f && !sneak);
+                boolean inWater = player.isInWater() || player.isInLava();
 
-                // 3. Horizontal movement + natural gravity (prevents walking on water/air)
+                // 2. Sneak, Sprint & Swim flags
+                player.setShiftKeyDown(sneak);
+                boolean isSprinting = sprint && forward > 0.2f && !sneak;
+                player.setSprinting(isSprinting);
+                player.setSwimming(inWater && isSprinting);
+
+                // 3. Horizontal movement
                 double dx = 0.0;
                 double dz = 0.0;
                 if (Math.abs(forward) > 0.05f || Math.abs(strafe) > 0.05f) {
                     float yawRad = player.getYRot() * Mth.DEG_TO_RAD;
                     double sin = Mth.sin(yawRad);
                     double cos = Mth.cos(yawRad);
-                    double speed = sneak ? 0.08 : (sprint ? 0.28 : 0.21);
+                    double speed;
+                    if (inWater) {
+                        speed = isSprinting ? 0.22 : 0.14;
+                    } else {
+                        speed = sneak ? 0.08 : (isSprinting ? 0.28 : 0.21);
+                    }
                     dx = (strafe * cos - forward * sin) * speed;
                     dz = (forward * cos + strafe * sin) * speed;
                 }
 
-                // 4. Jump & gravity
+                // 4. Vertical physics: Swimming, Water-Edge Climb-Out, Jump & Gravity
                 double dy = player.getDeltaMovement().y;
-                if (jump && (player.onGround() || player.isInWater())) {
-                    dy = player.isInWater() ? 0.12 : 0.42;
-                } else if (!player.onGround()) {
-                    dy = Math.max(-0.8, dy - (player.isInWater() ? 0.02 : 0.08));
+                if (inWater) {
+                    player.resetFallDistance();
+                    if (player.horizontalCollision && (jump || forward > 0.2f)) {
+                        // Authentic Minecraft water-edge hop so player climbs cleanly onto land blocks
+                        dy = 0.36;
+                    } else if (jump) {
+                        // Swim upward smoothly toward surface
+                        dy = Math.min(0.24, dy + 0.08);
+                    } else if (sneak) {
+                        // Dive downward
+                        dy = Math.max(-0.20, dy - 0.06);
+                    } else if (isSprinting && Math.abs(forward) > 0.2f) {
+                        // Directional swimming following camera pitch
+                        double lookYDir = -Math.sin(player.getXRot() * Mth.DEG_TO_RAD);
+                        dy = Mth.clamp(lookYDir * 0.20, -0.18, 0.20);
+                    } else {
+                        // Gentle water drag & buoyancy
+                        dy = Math.max(-0.08, dy * 0.8 - 0.015);
+                    }
                 } else {
-                    dy = 0.0;
+                    if (jump && player.onGround()) {
+                        dy = 0.42;
+                    } else if (!player.onGround()) {
+                        dy = Math.max(-0.8, dy - 0.08);
+                    } else {
+                        dy = 0.0;
+                    }
                 }
 
                 player.setDeltaMovement(dx, dy, dz);

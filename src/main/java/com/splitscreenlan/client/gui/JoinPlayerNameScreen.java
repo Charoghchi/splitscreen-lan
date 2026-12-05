@@ -89,9 +89,9 @@ public final class JoinPlayerNameScreen extends Screen {
         profile.setSdlDeviceIndex(sdlDeviceIndex);
         SplitscreenLanClient.getConfigManager().save();
 
-        // Auto-publish LAN and launch lightweight real player session (100% real player, zero NPCs, 500+ mods safe)
-        int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().ensureLanPublished(this.minecraft);
-        SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
+        // Single-JVM in-process splitscreen: low RAM, simultaneous multi-player control, zero extra Minecraft window
+        SplitscreenLanClient.getSessionManager().getInProcessSessionManager()
+                .spawnPlayer(this.minecraft, targetSlot, chosenName);
 
         if (this.minecraft != null) {
             if (this.minecraft.player != null) {
