@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "GameRendererMixin",
-    "MinecraftAccessor"
+    "MinecraftRenderTargetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

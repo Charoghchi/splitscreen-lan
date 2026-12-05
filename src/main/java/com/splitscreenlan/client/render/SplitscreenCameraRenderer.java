@@ -6,7 +6,6 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
-import com.splitscreenlan.mixin.MinecraftAccessor;
 import com.splitscreenlan.session.InProcessPlayerSession;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
@@ -23,6 +22,7 @@ import java.util.List;
  */
 public final class SplitscreenCameraRenderer {
     private static boolean renderingExtraPass = false;
+    private static RenderTarget activeOffscreenTarget = null;
     private static final TextureTarget[] EXTRA_TARGETS = new TextureTarget[SplitscreenConfig.MAX_PLAYERS];
 
     private SplitscreenCameraRenderer() {
@@ -30,6 +30,10 @@ public final class SplitscreenCameraRenderer {
 
     public static boolean isRenderingExtraPass() {
         return renderingExtraPass;
+    }
+
+    public static RenderTarget getActiveOffscreenTarget() {
+        return activeOffscreenTarget;
     }
 
     public static void beginPrimaryViewport(Minecraft client) {
@@ -62,7 +66,6 @@ public final class SplitscreenCameraRenderer {
         }
 
         Entity originalCamera = client.getCameraEntity();
-        MinecraftAccessor accessor = (MinecraftAccessor) client;
 
         renderingExtraPass = true;
         try {
@@ -83,11 +86,11 @@ public final class SplitscreenCameraRenderer {
                 }
 
                 try (var scope = SplitscreenLanClient.getViewportManager().enterViewport(vp)) {
-                    accessor.splitscreen$setMainRenderTarget(offscreen);
+                    activeOffscreenTarget = offscreen;
                     client.setCameraEntity(targetCamera);
                     gameRenderer.renderLevel();
                 } finally {
-                    accessor.splitscreen$setMainRenderTarget(mainTarget);
+                    activeOffscreenTarget = null;
                     client.setCameraEntity(originalCamera);
                 }
 
@@ -98,7 +101,7 @@ public final class SplitscreenCameraRenderer {
             SplitscreenLanClient.LOGGER.debug("Splitscreen extra viewport render skipped: {}", t.getMessage());
         } finally {
             renderingExtraPass = false;
-            accessor.splitscreen$setMainRenderTarget(mainTarget);
+            activeOffscreenTarget = null;
             if (originalCamera != null) {
                 client.setCameraEntity(originalCamera);
             }
