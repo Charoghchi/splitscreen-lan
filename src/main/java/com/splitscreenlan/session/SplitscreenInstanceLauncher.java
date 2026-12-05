@@ -7,17 +7,63 @@ import java.io.File;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Launches secondary local Minecraft client instances (P2..P4) using the exact same JVM,
  * classpath, and modpack configuration as the Host (P1), passing custom username, slot index,
  * and auto-join LAN address so players drop straight into the world side-by-side.
+ *
+ * Includes strict anti-duplicate guards, ultra-low-RAM JVM flags, and shutdown cleanup so
+ * child processes never leak RAM or crash low-memory systems.
  */
 public final class SplitscreenInstanceLauncher {
+    private static final Map<Integer, Process> ACTIVE_CHILD_PROCESSES = new ConcurrentHashMap<>();
+    private static volatile boolean shutdownHookRegistered = false;
+
     private SplitscreenInstanceLauncher() {
     }
 
+    public static boolean isSlotRunning(int targetSlot) {
+        Process existing = ACTIVE_CHILD_PROCESSES.get(targetSlot);
+        if (existing != null && existing.isAlive()) {
+            return true;
+        }
+        ACTIVE_CHILD_PROCESSES.remove(targetSlot);
+        return false;
+    }
+
+    public static void stopAllChildProcesses() {
+        for (Map.Entry<Integer, Process> entry : ACTIVE_CHILD_PROCESSES.entrySet()) {
+            Process p = entry.getValue();
+            if (p != null && p.isAlive()) {
+                p.destroy();
+            }
+        }
+        ACTIVE_CHILD_PROCESSES.clear();
+    }
+
     public static boolean launchPlayerInstance(int targetSlot, PlayerInputProfile profile, int lanPort) {
+        // Prevent duplicate JVM launches for the same slot
+        if (isSlotRunning(targetSlot)) {
+            SplitscreenLanClient.LOGGER.info("Splitscreen P{} is already running; skipping duplicate launch.", targetSlot + 1);
+            return false;
+        }
+
+        // Guard against out-of-memory crashes by checking available system RAM
+        long freeSystemBytes = getFreeSystemMemoryBytes();
+        if (freeSystemBytes > 0 && freeSystemBytes < 1024L * 1024L * 1024L) {
+            SplitscreenLanClient.LOGGER.warn(
+                    "Aborting Splitscreen P{} launch: only {} MB free system RAM available (need at least 1024 MB).",
+                    targetSlot + 1,
+                    freeSystemBytes / (1024L * 1024L)
+            );
+            return false;
+        }
+
+        registerShutdownHook();
+
         try {
             String javaBin = System.getProperty("java.home") + File.separator + "bin" + File.separator + "java";
             String classpath = System.getProperty("java.class.path");
@@ -29,17 +75,28 @@ public final class SplitscreenInstanceLauncher {
             List<String> cmd = new ArrayList<>();
             cmd.add(javaBin);
 
-            // Preserve essential JVM arguments while capping child RAM (-Xms512M -Xmx1G) to stay lightweight
+            // Preserve essential JVM arguments while stripping host RAM/GC flags
             for (String vmArg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
                 if (vmArg.startsWith("-Dsplitscreen.")
                         || vmArg.startsWith("-Xmx")
-                        || vmArg.startsWith("-Xms")) {
+                        || vmArg.startsWith("-Xms")
+                        || vmArg.startsWith("-Xmn")
+                        || vmArg.startsWith("-XX:MaxRAM")
+                        || vmArg.startsWith("-XX:InitialRAM")
+                        || vmArg.startsWith("-XX:MaxMetaspaceSize")
+                        || vmArg.startsWith("-XX:+UseG1GC")
+                        || vmArg.startsWith("-XX:+UseZGC")
+                        || vmArg.startsWith("-XX:+UseShenandoahGC")) {
                     continue;
                 }
                 cmd.add(vmArg);
             }
-            cmd.add("-Xms512M");
-            cmd.add("-Xmx1G");
+
+            // Ultra-low-RAM footprint for secondary player client
+            cmd.add("-Xms256M");
+            cmd.add("-Xmx768M");
+            cmd.add("-XX:MaxMetaspaceSize=256M");
+            cmd.add("-XX:+UseSerialGC");
 
             cmd.add("-Dsplitscreen.slot=" + targetSlot);
             if (lanPort > 0) {
@@ -71,10 +128,11 @@ public final class SplitscreenInstanceLauncher {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(new File(System.getProperty("user.dir")));
             pb.inheritIO();
-            pb.start();
+            Process process = pb.start();
+            ACTIVE_CHILD_PROCESSES.put(targetSlot, process);
 
             SplitscreenLanClient.LOGGER.info(
-                    "Launched Splitscreen P{} ('{}') targeting LAN port {}.",
+                    "Launched Splitscreen P{} ('{}') targeting LAN port {} with low-RAM JVM (-Xmx768M).",
                     targetSlot + 1,
                     username,
                     lanPort
@@ -84,6 +142,25 @@ public final class SplitscreenInstanceLauncher {
             SplitscreenLanClient.LOGGER.error("Failed to launch Splitscreen player instance: {}", t.getMessage(), t);
             return false;
         }
+    }
+
+    private static void registerShutdownHook() {
+        if (shutdownHookRegistered) {
+            return;
+        }
+        shutdownHookRegistered = true;
+        Runtime.getRuntime().addShutdownHook(new Thread(SplitscreenInstanceLauncher::stopAllChildProcesses, "splitscreen-child-cleanup"));
+    }
+
+    private static long getFreeSystemMemoryBytes() {
+        try {
+            var osBean = ManagementFactory.getOperatingSystemMXBean();
+            if (osBean instanceof com.sun.management.OperatingSystemMXBean sunOs) {
+                return sunOs.getFreeMemorySize();
+            }
+        } catch (Throwable ignored) {
+        }
+        return -1L;
     }
 
     private static String detectMainClass() {
