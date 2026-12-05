@@ -18,11 +18,18 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    modmenuStub {
+        compileClasspath += sourceSets.main.compileClasspath
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     implementation project(':hakulib')
+    compileOnly sourceSets.modmenuStub.output
 }
 
 processResources {

@@ -3,7 +3,7 @@
   "id": "splitscreen-lan",
   "version": "${version}",
   "name": "Splitscreen LAN",
-  "description": "A lightweight, mod-friendly LAN split-screen mod for Minecraft 26.3 supporting 2 to 4 players with per-player keyboard/mouse or universal SDL3 controller support, toggleable layouts, and per-viewport HUDs. | مود سبک و بدون تداخل اسپلیت‌اسکرین لن برای ماینکرفت 26.3 با پشتیبانی از ۲ تا ۴ بازیکن، تنظیم مستقل کیبورد/ماوس یا انواع دسته‌های بازی، چیدمان‌های قابل تغییر و HUD اختصاصی.",
+  "description": "a simple mod that adds splitscreen to minecraft",
   "authors": [
     "Charoghchi"
   ],
@@ -17,6 +17,9 @@
   "entrypoints": {
     "client": [
       "com.splitscreenlan.SplitscreenLanClient"
+    ],
+    "modmenu": [
+      "com.splitscreenlan.client.gui.ModMenuIntegration"
     ]
   },
   "mixins": [
