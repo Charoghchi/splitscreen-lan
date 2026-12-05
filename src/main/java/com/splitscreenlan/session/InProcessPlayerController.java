@@ -135,7 +135,7 @@ public final class InProcessPlayerController {
 
         Entity target = null;
         double bestDistSq = reach * reach;
-        for (Entity candidate : player.level().getEntitiesOfClass(Entity.class, searchBox, e -> e != player && !e.isSpectator() && e.isPickable())) {
+        for (Entity candidate : player.serverLevel().getEntitiesOfClass(Entity.class, searchBox, e -> e != player && !e.isSpectator() && e.isPickable())) {
             Vec3 toEntity = candidate.getBoundingBox().getCenter().subtract(eyePos);
             double distSq = toEntity.lengthSqr();
             if (distSq < bestDistSq && toEntity.normalize().dot(lookVec) > 0.92) {
