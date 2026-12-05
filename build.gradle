@@ -15,13 +15,11 @@ repositories {
         name = 'Fabric'
         url = 'https://maven.fabricmc.net/'
     }
-    mavenCentral()
-}
-
-sourceSets {
-    modmenuStub {
-        compileClasspath += sourceSets.main.compileClasspath
+    maven {
+        name = 'Terraformers'
+        url = 'https://maven.terraformersmc.com/'
     }
+    mavenCentral()
 }
 
 dependencies {
@@ -29,7 +27,9 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     implementation project(':hakulib')
-    compileOnly sourceSets.modmenuStub.output
+    compileOnly("com.terraformersmc:modmenu:13.0.3") {
+        transitive = false
+    }
 }
 
 processResources {
