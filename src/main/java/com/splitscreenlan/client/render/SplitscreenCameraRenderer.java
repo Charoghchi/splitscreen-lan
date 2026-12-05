@@ -24,6 +24,8 @@ public final class SplitscreenCameraRenderer {
     private static boolean renderingExtraPass = false;
     private static RenderTarget activeOffscreenTarget = null;
     private static final TextureTarget[] EXTRA_TARGETS = new TextureTarget[SplitscreenConfig.MAX_PLAYERS];
+    private static final int[] TARGET_WIDTHS = new int[SplitscreenConfig.MAX_PLAYERS];
+    private static final int[] TARGET_HEIGHTS = new int[SplitscreenConfig.MAX_PLAYERS];
 
     private SplitscreenCameraRenderer() {
     }
@@ -51,8 +53,8 @@ public final class SplitscreenCameraRenderer {
             return;
         }
 
-        int fbW = mainTarget.width;
-        int fbH = mainTarget.height;
+        int fbW = client.getWindow().getWidth();
+        int fbH = client.getWindow().getHeight();
         List<ViewportRect> viewports = SplitscreenLanClient.getViewportManager().computeViewports(fbW, fbH);
         if (viewports.size() < 2) {
             return;
@@ -113,7 +115,7 @@ public final class SplitscreenCameraRenderer {
             return null;
         }
         TextureTarget existing = EXTRA_TARGETS[slotIndex];
-        if (existing != null && existing.width == width && existing.height == height) {
+        if (existing != null && TARGET_WIDTHS[slotIndex] == width && TARGET_HEIGHTS[slotIndex] == height) {
             return existing;
         }
         if (existing != null) {
@@ -124,6 +126,8 @@ public final class SplitscreenCameraRenderer {
         }
         TextureTarget created = createTextureTarget("splitscreen_p" + (slotIndex + 1), width, height);
         EXTRA_TARGETS[slotIndex] = created;
+        TARGET_WIDTHS[slotIndex] = width;
+        TARGET_HEIGHTS[slotIndex] = height;
         return created;
     }
 
@@ -153,14 +157,16 @@ public final class SplitscreenCameraRenderer {
         if (srcTex == null || dstTex == null) {
             return;
         }
-        int copyW = Math.min(src.width, Math.max(0, dst.width - vp.x()));
-        int copyH = Math.min(src.height, Math.max(0, dst.height - vp.y()));
+        int copyW = Math.min(vp.width(), Math.max(0, Minecraft.getInstance().getWindow().getWidth() - vp.x()));
+        int copyH = Math.min(vp.height(), Math.max(0, Minecraft.getInstance().getWindow().getHeight() - vp.y()));
         if (copyW <= 0 || copyH <= 0) {
             return;
         }
-        int destY = Math.max(0, dst.height - (vp.y() + copyH));
+        int dstH = Minecraft.getInstance().getWindow().getHeight();
+        int destY = Math.max(0, dstH - (vp.y() + copyH));
         try {
-            Object encoder = RenderSystem.getDevice().createCommandEncoder();
+            Object device = RenderSystem.class.getMethod("getDevice").invoke(null);
+            Object encoder = device.getClass().getMethod("createCommandEncoder").invoke(device);
             for (Method m : encoder.getClass().getMethods()) {
                 if ("copyTextureToTexture".equals(m.getName()) && m.getParameterCount() == 10) {
                     // copyTextureToTexture(src, dst, mip, dstX, dstY, srcX, srcY, w, h, aspect/mask)
