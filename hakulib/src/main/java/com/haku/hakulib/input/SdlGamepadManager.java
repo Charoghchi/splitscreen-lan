@@ -68,6 +68,14 @@ public final class SdlGamepadManager {
         initialized = true;
 
         try {
+            Class<?> sdlHints = Class.forName("org.lwjgl.sdl.SDLHints");
+            Method mSetHint = sdlHints.getMethod("SDL_SetHint", CharSequence.class, CharSequence.class);
+            mSetHint.invoke(null, "SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+        } catch (Throwable t) {
+            HakuLib.LOGGER.debug("SDL_SetHint background events skipped: {}", t.getClass().getSimpleName());
+        }
+
+        try {
             Class<?> sdlInit = Class.forName("org.lwjgl.sdl.SDLInit");
             Method mInitSubSystem = sdlInit.getMethod("SDL_InitSubSystem", int.class);
             mInitSubSystem.invoke(null, SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);

@@ -27,6 +27,7 @@ public final class SplitscreenKeybinds {
     private static KeyMapping cycleLayoutKey;
     private static KeyMapping openConfigKey;
     private static int tickCounter = 0;
+    private static int lastPeerCount = 0;
 
     private SplitscreenKeybinds() {
     }
@@ -88,8 +89,6 @@ public final class SplitscreenKeybinds {
         SplitscreenLanClient.getInputRouter().pollAll();
         GamepadInputApplier.applyToActiveSlot(client, SplitscreenLanClient.getInputRouter());
         ControllerJoinPromptManager.tick(client);
-        SplitscreenLanClient.getSessionManager().getInProcessSessionManager().tickAll();
-        InProcessPlayerController.tickAll(client);
         SplitscreenLanClient.getSessionManager().getLanBridge().tick(client);
 
         var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
@@ -97,6 +96,15 @@ public final class SplitscreenKeybinds {
             tickCounter = 0;
             int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
             udp.broadcastHeartbeat(config, lanPort);
+            int currentPeers = udp.getActivePeerCount();
+            if (currentPeers > 0 && client.options != null && client.options.pauseOnLostFocus) {
+                // Critical for simultaneous multi-window splitscreen control (like Modrinth Splitscreen Support)
+                client.options.pauseOnLostFocus = false;
+            }
+            if (currentPeers != lastPeerCount) {
+                lastPeerCount = currentPeers;
+                SplitscreenWindowController.syncWindowLayout(client);
+            }
         }
         if (udp.consumeRemoteLayoutDirty()) {
             SplitscreenWindowController.syncWindowLayout(client);
