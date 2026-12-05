@@ -27,6 +27,7 @@
     "minecraft": "~${minecraft_version}",
     "java": ">=25",
     "fabric-api": "*",
-    "hakulib": ">=0.1.0"
+    "hakulib": ">=0.1.0",
+    "ferritecore": "*"
   }
 }
