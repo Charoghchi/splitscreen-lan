@@ -9,7 +9,6 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -148,9 +147,7 @@ public final class GamepadInputApplier {
         }
         // Continuous block mining even when this split-screen window is unfocused (mouse not grabbed)
         if (state.attack) {
-            if (tryContinueDestroyBlock(client)) {
-                player.swing(InteractionHand.MAIN_HAND);
-            }
+            tryContinueDestroyBlock(client);
         }
         if (state.useItem && !prevUsePressed) {
             KeyMapping.click(client.options.keyUse.getDefaultKey());
