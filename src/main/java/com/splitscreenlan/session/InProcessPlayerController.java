@@ -12,6 +12,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -165,8 +166,14 @@ public final class InProcessPlayerController {
             }
         }
 
-        HitResult blockHit = player.pick(reach, 0.0f, false);
-        if (blockHit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
+        BlockHitResult bhr = player.level().clip(new ClipContext(
+                eyePos,
+                endPos,
+                ClipContext.Block.OUTLINE,
+                ClipContext.Fluid.NONE,
+                player
+        ));
+        if (bhr.getType() == HitResult.Type.BLOCK) {
             if (attack) {
                 player.gameMode.destroyBlock(bhr.getBlockPos());
                 player.swing(InteractionHand.MAIN_HAND);
