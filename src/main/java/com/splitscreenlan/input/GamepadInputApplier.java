@@ -147,9 +147,9 @@ public final class GamepadInputApplier {
             KeyMapping.click(client.options.keyAttack.getDefaultKey());
         }
         // Continuous block mining even when this split-screen window is unfocused (mouse not grabbed)
-        if (state.attack && client.gameMode != null && client.hitResult instanceof BlockHitResult bhr
+        if (state.attack && client.hitResult instanceof BlockHitResult bhr
                 && bhr.getType() == HitResult.Type.BLOCK) {
-            if (client.gameMode.continueDestroyBlock(bhr.getBlockPos(), bhr.getDirection())) {
+            if (tryContinueDestroyBlock(client, bhr)) {
                 player.swing(InteractionHand.MAIN_HAND);
             }
         }
@@ -175,6 +175,20 @@ public final class GamepadInputApplier {
         prevSwapOffhandPressed = state.swapOffhand;
         prevDropPressed = state.dropItem;
         prevPerspectivePressed = state.togglePerspective;
+    }
+
+    private static boolean tryContinueDestroyBlock(Minecraft client, BlockHitResult bhr) {
+        try {
+            Object gm = client.gameMode;
+            if (gm == null) {
+                return false;
+            }
+            var m = gm.getClass().getMethod("continueDestroyBlock", bhr.getBlockPos().getClass(), bhr.getDirection().getClass());
+            Object res = m.invoke(gm, bhr.getBlockPos(), bhr.getDirection());
+            return Boolean.TRUE.equals(res);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static void disableUnfocusedFpsThrottle(Minecraft client) {
