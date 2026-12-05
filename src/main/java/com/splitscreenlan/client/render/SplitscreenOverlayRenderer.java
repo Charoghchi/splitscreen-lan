@@ -156,7 +156,7 @@ public final class SplitscreenOverlayRenderer {
     }
 
     private static void renderLaunchingBanner(GuiGraphicsExtractor graphics, Minecraft client, String playerName) {
-        int guiW = client.getWindow().getGuiScaledWidth();
+        int guiW = graphics.guiWidth();
         int dots = (int) ((System.currentTimeMillis() / 400L) % 4L);
         String dotStr = ".".repeat(dots);
         Component line1 = Component.literal("Joining " + playerName + dotStr);
