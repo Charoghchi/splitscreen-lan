@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -175,7 +174,7 @@ public final class InProcessPlayerController {
         ));
         if (bhr.getType() == HitResult.Type.BLOCK) {
             if (attack) {
-                player.gameMode.destroyBlock(bhr.getBlockPos());
+                player.level().destroyBlock(bhr.getBlockPos(), true, player);
                 player.swing(InteractionHand.MAIN_HAND);
             } else if (useItem) {
                 tryUseItemOnBlock(player, bhr);
@@ -187,9 +186,10 @@ public final class InProcessPlayerController {
     private static void tryUseItemOnBlock(ServerPlayer player, BlockHitResult bhr) {
         try {
             ItemStack held = player.getMainHandItem();
-            for (var m : player.gameMode.getClass().getMethods()) {
+            Object gm = ServerPlayer.class.getField("gameMode").get(player);
+            for (var m : gm.getClass().getMethods()) {
                 if ("useItemOn".equals(m.getName()) && m.getParameterCount() == 5) {
-                    m.invoke(player.gameMode, player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
+                    m.invoke(gm, player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
                     return;
                 }
             }
