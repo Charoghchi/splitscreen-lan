@@ -140,14 +140,11 @@ public final class InProcessPlayerController {
         Entity target = null;
         double bestDistSq = reach * reach;
         for (Entity candidate : player.level().getEntities(player, searchBox, e -> !e.isSpectator() && e.isPickable())) {
-            AABB box = candidate.getBoundingBox().inflate(0.3);
-            var hitOpt = box.clip(eyePos, endPos);
-            if (hitOpt.isPresent()) {
-                double distSq = eyePos.distanceToSqr(hitOpt.get());
-                if (distSq < bestDistSq) {
-                    bestDistSq = distSq;
-                    target = candidate;
-                }
+            Vec3 toEntity = candidate.getBoundingBox().getCenter().subtract(eyePos);
+            double distSq = toEntity.lengthSqr();
+            if (distSq < bestDistSq && toEntity.normalize().dot(lookVec) > 0.92) {
+                bestDistSq = distSq;
+                target = candidate;
             }
         }
 
