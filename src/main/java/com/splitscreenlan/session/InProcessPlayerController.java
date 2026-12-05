@@ -7,23 +7,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Drives in-process split-screen players (P2..P4) inside the local IntegratedServer
- * using Minecraft's native LivingEntity.travel(), ServerPlayer Input pipeline,
- * and full block/entity interaction (attack, mine, place, mount boats/horses, hotbar scroll).
+ * using Minecraft's own native LivingEntity.travel(...) and ServerPlayer Input pipeline.
+ *
+ * This gives 100% authentic Minecraft physics automatically:
+ * - Water swimming, diving, and water-edge climb-out
+ * - Ladders, vines, scaffolding (onClimbable)
+ * - Riding & steering boats, horses, minecarts, and dismounting with Sneak
+ * - Ice, soul sand, cobwebs, honey blocks, stairs, slabs, sprint-jumping, and gravity
  */
 public final class InProcessPlayerController {
-    private static final Map<Integer, Integer> ACTION_COOLDOWNS = new ConcurrentHashMap<>();
-
     private InProcessPlayerController() {
     }
 
@@ -43,8 +40,7 @@ public final class InProcessPlayerController {
             if (!session.isActive() || session.getSlotIndex() <= 0) {
                 continue;
             }
-            int slot = session.getSlotIndex();
-            InputState state = inputRouter.getState(slot);
+            InputState state = inputRouter.getState(session.getSlotIndex());
             String username = session.getUsername();
 
             float forward = state.moveForward;
@@ -54,9 +50,6 @@ public final class InProcessPlayerController {
             boolean jump = state.jump;
             boolean sneak = state.sneak;
             boolean sprint = state.sprint;
-            boolean attack = state.attack;
-            boolean useItem = state.useItem;
-            int hotbarDelta = state.hotbarDelta;
 
             server.execute(() -> {
                 ServerPlayer player = server.getPlayerList().getPlayerByName(username);
@@ -91,16 +84,7 @@ public final class InProcessPlayerController {
                 boolean isSprinting = sprint && forward > 0.2f && !sneak;
                 player.setSprinting(isSprinting);
 
-                // 4. Attack / Mine (R2) and Use / Place / Mount Boat or Horse (L2)
-                int cooldown = ACTION_COOLDOWNS.getOrDefault(slot, 0);
-                if (cooldown > 0) {
-                    ACTION_COOLDOWNS.put(slot, cooldown - 1);
-                } else if (attack || useItem) {
-                    handleInteraction(player, attack, useItem);
-                    ACTION_COOLDOWNS.put(slot, 5);
-                }
-
-                // 5. Vehicle riding & dismounting (boats, horses, minecarts)
+                // 3. Vehicle riding & dismounting (boats, horses, minecarts)
                 if (player.isPassenger()) {
                     if (sneak) {
                         player.stopRiding();
@@ -108,7 +92,7 @@ public final class InProcessPlayerController {
                     return;
                 }
 
-                // 6. Native LivingEntity physics with authentic player movement speed
+                // 4. Native LivingEntity physics: handles water, ladders, vines, ice, stairs, cobwebs, gravity
                 player.setSpeed(isSprinting ? 0.13f : 0.10f);
                 player.xxa = strafe;
                 player.zza = forward;
@@ -123,61 +107,6 @@ public final class InProcessPlayerController {
 
                 player.travel(new Vec3(strafe, 0.0, forward));
             });
-        }
-    }
-
-    private static void handleInteraction(ServerPlayer player, boolean attack, boolean useItem) {
-        double reach = 4.5;
-        Vec3 eyePos = player.getEyePosition();
-        Vec3 lookVec = player.getLookAngle();
-        Vec3 endPos = eyePos.add(lookVec.scale(reach));
-        AABB searchBox = player.getBoundingBox().expandTowards(lookVec.scale(reach)).inflate(1.0);
-
-        Entity target = null;
-        double bestDistSq = reach * reach;
-        for (Entity candidate : player.serverLevel().getEntitiesOfClass(Entity.class, searchBox, e -> e != player && !e.isSpectator() && e.isPickable())) {
-            Vec3 toEntity = candidate.getBoundingBox().getCenter().subtract(eyePos);
-            double distSq = toEntity.lengthSqr();
-            if (distSq < bestDistSq && toEntity.normalize().dot(lookVec) > 0.92) {
-                bestDistSq = distSq;
-                target = candidate;
-            }
-        }
-
-        if (target != null) {
-            if (attack) {
-                tryAttackEntity(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
-                return;
-            }
-            if (useItem) {
-                // Mount boats, horses, minecarts, etc. safely across MC 26.x signatures
-                tryMountEntity(player, target);
-                player.swing(InteractionHand.MAIN_HAND);
-                return;
-            }
-        }
-    }
-
-    private static void tryAttackEntity(ServerPlayer player, Entity target) {
-        try {
-            var m = player.getClass().getMethod("attack", Entity.class);
-            m.invoke(player, target);
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static void tryMountEntity(ServerPlayer player, Entity target) {
-        try {
-            var m = Entity.class.getMethod("startRiding", Entity.class);
-            m.invoke(player, target);
-            return;
-        } catch (Throwable ignored) {
-        }
-        try {
-            var m = Entity.class.getMethod("startRiding", Entity.class, boolean.class, boolean.class);
-            m.invoke(player, target, true, true);
-        } catch (Throwable ignored) {
         }
     }
 }
