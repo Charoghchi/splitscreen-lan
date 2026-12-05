@@ -178,10 +178,22 @@ public final class InProcessPlayerController {
                 player.gameMode.destroyBlock(bhr.getBlockPos());
                 player.swing(InteractionHand.MAIN_HAND);
             } else if (useItem) {
-                ItemStack held = player.getMainHandItem();
-                player.gameMode.useItemOn(player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
+                tryUseItemOnBlock(player, bhr);
                 player.swing(InteractionHand.MAIN_HAND);
             }
+        }
+    }
+
+    private static void tryUseItemOnBlock(ServerPlayer player, BlockHitResult bhr) {
+        try {
+            ItemStack held = player.getMainHandItem();
+            for (var m : player.gameMode.getClass().getMethods()) {
+                if ("useItemOn".equals(m.getName()) && m.getParameterCount() == 5) {
+                    m.invoke(player.gameMode, player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
         }
     }
 
