@@ -159,8 +159,8 @@ public final class InProcessPlayerController {
                 return;
             }
             if (useItem) {
-                // Mount boats, horses, minecarts, etc.
-                player.startRiding(target, true, true);
+                // Mount boats, horses, minecarts, etc. safely across MC 26.x signatures
+                tryMountEntity(player, target);
                 player.swing(InteractionHand.MAIN_HAND);
                 return;
             }
@@ -182,6 +182,20 @@ public final class InProcessPlayerController {
                 player.gameMode.useItemOn(player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
                 player.swing(InteractionHand.MAIN_HAND);
             }
+        }
+    }
+
+    private static void tryMountEntity(ServerPlayer player, Entity target) {
+        try {
+            var m = Entity.class.getMethod("startRiding", Entity.class);
+            m.invoke(player, target);
+            return;
+        } catch (Throwable ignored) {
+        }
+        try {
+            var m = Entity.class.getMethod("startRiding", Entity.class, boolean.class, boolean.class);
+            m.invoke(player, target, true, true);
+        } catch (Throwable ignored) {
         }
     }
 }
