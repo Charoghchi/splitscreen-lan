@@ -4,7 +4,6 @@ import com.haku.hakulib.viewport.ViewportRect;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
 import com.splitscreenlan.mixin.MinecraftAccessor;
@@ -126,8 +125,8 @@ public final class SplitscreenCameraRenderer {
     }
 
     private static void copyToMainTarget(TextureTarget src, RenderTarget dst, ViewportRect vp) {
-        GpuTexture srcTex = src.getColorTexture();
-        GpuTexture dstTex = dst.getColorTexture();
+        Object srcTex = src.getColorTexture();
+        Object dstTex = dst.getColorTexture();
         if (srcTex == null || dstTex == null) {
             return;
         }
