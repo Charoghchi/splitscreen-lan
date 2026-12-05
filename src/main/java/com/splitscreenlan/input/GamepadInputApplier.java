@@ -26,8 +26,43 @@ public final class GamepadInputApplier {
     private static boolean prevSwapOffhandPressed = false;
     private static boolean prevDropPressed = false;
     private static boolean prevPerspectivePressed = false;
+    private static long lastFrameNanos = 0L;
 
     private GamepadInputApplier() {
+    }
+
+    /**
+     * Applies Right Stick camera rotation on EVERY render frame (60/120/144+ FPS)
+     * using real frame delta-time so camera aiming is silky-smooth instead of 20 TPS stepped.
+     */
+    public static void applySmoothFrameLook(Minecraft client, InputRouter inputRouter) {
+        long now = System.nanoTime();
+        if (lastFrameNanos == 0L) {
+            lastFrameNanos = now;
+            return;
+        }
+        double dtSeconds = Math.min(0.05, Math.max(0.0005, (now - lastFrameNanos) / 1_000_000_000.0));
+        lastFrameNanos = now;
+
+        if (client == null || client.player == null || client.gui.screen() != null) {
+            return;
+        }
+
+        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
+        if (slot == 0 && FabricLoader.getInstance().isModLoaded("controlify")) {
+            return;
+        }
+        PlayerInputProfile profile = SplitscreenLanClient.getConfig().getProfile(slot);
+        if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
+            return;
+        }
+
+        InputState state = inputRouter.getState(slot);
+        if (Math.abs(state.lookDeltaX) > 0.0001f || Math.abs(state.lookDeltaY) > 0.0001f) {
+            // Scale 20 TPS look delta smoothly across actual frame delta-time (20.0 * dtSeconds)
+            double scale = dtSeconds * 20.0;
+            client.player.turn(state.lookDeltaX * scale, state.lookDeltaY * scale);
+        }
     }
 
     public static void applyToActiveSlot(Minecraft client, InputRouter inputRouter) {

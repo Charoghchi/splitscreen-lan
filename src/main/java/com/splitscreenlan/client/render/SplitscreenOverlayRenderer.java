@@ -4,6 +4,7 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.client.ControllerJoinPromptManager;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.input.GamepadInputApplier;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,9 @@ public final class SplitscreenOverlayRenderer {
 
     private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
+
+        // Smooth per-frame (60/120/144+ FPS) Right Stick camera rotation
+        GamepadInputApplier.applySmoothFrameLook(client, SplitscreenLanClient.getInputRouter());
 
         // 1. Console-style Controller Join Prompt (always visible when an unassigned controller presses a button)
         if (ControllerJoinPromptManager.hasActivePrompt()) {
