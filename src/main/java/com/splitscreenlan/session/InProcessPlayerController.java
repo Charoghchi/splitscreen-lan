@@ -164,8 +164,8 @@ public final class InProcessPlayerController {
                 return;
             }
             if (useItem) {
-                // Mounts boats/horses/minecarts, trades with villagers, feeds animals
-                target.interact(player, InteractionHand.MAIN_HAND, entityHit.getLocation().subtract(target.position()));
+                // Mount boats, horses, minecarts, etc.
+                player.startRiding(target);
                 player.swing(InteractionHand.MAIN_HAND);
                 return;
             }
