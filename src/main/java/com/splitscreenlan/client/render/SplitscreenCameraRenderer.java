@@ -137,16 +137,27 @@ public final class SplitscreenCameraRenderer {
 
     private static TextureTarget createTextureTarget(String label, int width, int height) {
         try {
-            return new TextureTarget(label, width, height, true);
+            for (var ctor : TextureTarget.class.getConstructors()) {
+                Class<?>[] params = ctor.getParameterTypes();
+                if (params.length == 4 && params[0] == String.class) {
+                    return (TextureTarget) ctor.newInstance(label, width, height, true);
+                }
+                if (params.length == 5 && params[0] == String.class) {
+                    return (TextureTarget) ctor.newInstance(label, width, height, true, false);
+                }
+                if (params.length == 3 && params[0] == int.class) {
+                    return (TextureTarget) ctor.newInstance(width, height, true);
+                }
+            }
         } catch (Throwable t) {
-            SplitscreenLanClient.LOGGER.error("Failed to create TextureTarget '{}': {}", label, t.getMessage(), t);
-            return null;
+            SplitscreenLanClient.LOGGER.warn("Failed to create TextureTarget: {}", t.getMessage());
         }
+        return null;
     }
 
     private static void copyToMainTarget(TextureTarget src, RenderTarget dst, ViewportRect vp) {
-        var srcTex = src.getColorTexture();
-        var dstTex = dst.getColorTexture();
+        Object srcTex = src.getColorTexture();
+        Object dstTex = dst.getColorTexture();
         if (srcTex == null || dstTex == null) {
             return;
         }
@@ -158,9 +169,23 @@ public final class SplitscreenCameraRenderer {
         int dstH = Minecraft.getInstance().getWindow().getHeight();
         int destY = Math.max(0, dstH - (vp.y() + copyH));
         try {
-            RenderSystem.getDevice()
-                    .createCommandEncoder()
-                    .copyTextureToTexture(srcTex, dstTex, 0, vp.x(), destY, 0, 0, copyW, copyH);
+            Object device = RenderSystem.class.getMethod("getDevice").invoke(null);
+            Object encoder = device.getClass().getMethod("createCommandEncoder").invoke(device);
+            for (Method m : encoder.getClass().getMethods()) {
+                if ("copyTextureToTexture".equals(m.getName()) && m.getParameterCount() == 10) {
+                    // copyTextureToTexture(src, dst, mip, dstX, dstY, srcX, srcY, w, h, aspect/mask)
+                    Class<?> lastParam = m.getParameterTypes()[9];
+                    Object lastArg = (lastParam == int.class) ? 1 : null;
+                    if (lastParam.isEnum() && lastParam.getEnumConstants().length > 0) {
+                        lastArg = lastParam.getEnumConstants()[0];
+                    }
+                    m.invoke(encoder, srcTex, dstTex, 0, vp.x(), destY, 0, 0, copyW, copyH, lastArg);
+                    return;
+                } else if ("copyTextureToTexture".equals(m.getName()) && m.getParameterCount() == 9) {
+                    m.invoke(encoder, srcTex, dstTex, 0, vp.x(), destY, 0, 0, copyW, copyH);
+                    return;
+                }
+            }
         } catch (Throwable t) {
             if (!loggedRenderError) {
                 loggedRenderError = true;
