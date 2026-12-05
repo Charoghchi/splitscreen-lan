@@ -11,11 +11,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -147,17 +145,21 @@ public final class InProcessPlayerController {
         Vec3 endPos = eyePos.add(lookVec.scale(reach));
         AABB searchBox = player.getBoundingBox().expandTowards(lookVec.scale(reach)).inflate(1.0);
 
-        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
-                player,
-                eyePos,
-                endPos,
-                searchBox,
-                e -> !e.isSpectator() && e.isPickable(),
-                reach * reach
-        );
+        Entity target = null;
+        double bestDistSq = reach * reach;
+        for (Entity candidate : player.level().getEntities(player, searchBox, e -> !e.isSpectator() && e.isPickable())) {
+            AABB box = candidate.getBoundingBox().inflate(0.3);
+            var hitOpt = box.clip(eyePos, endPos);
+            if (hitOpt.isPresent()) {
+                double distSq = eyePos.distanceToSqr(hitOpt.get());
+                if (distSq < bestDistSq) {
+                    bestDistSq = distSq;
+                    target = candidate;
+                }
+            }
+        }
 
-        if (entityHit != null) {
-            Entity target = entityHit.getEntity();
+        if (target != null) {
             if (attack) {
                 player.attack(target);
                 player.swing(InteractionHand.MAIN_HAND);
