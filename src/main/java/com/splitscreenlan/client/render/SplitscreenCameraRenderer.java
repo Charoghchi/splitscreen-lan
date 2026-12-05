@@ -1,22 +1,30 @@
 package com.splitscreenlan.client.render;
 
 import com.haku.hakulib.viewport.ViewportRect;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTexture;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.mixin.MinecraftAccessor;
 import com.splitscreenlan.session.InProcessPlayerSession;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
+import java.lang.reflect.Method;
 import java.util.List;
 
 /**
- * Backend-agnostic (Vulkan & OpenGL safe) multi-viewport camera coordinator for Minecraft 26.3.
- * Avoids raw GL11 calls so Vulkan never errors; prepares per-viewport camera scope cleanly.
+ * Backend-agnostic (Vulkan & OpenGL) single-window multi-viewport renderer for Minecraft 26.3.
+ * Renders each extra player's camera into a dedicated TextureTarget and copies it into their
+ * viewport region on the main RenderTarget via Blaze3D's CommandEncoder.
  */
 public final class SplitscreenCameraRenderer {
     private static boolean renderingExtraPass = false;
+    private static final TextureTarget[] EXTRA_TARGETS = new TextureTarget[SplitscreenConfig.MAX_PLAYERS];
 
     private SplitscreenCameraRenderer() {
     }
@@ -26,16 +34,7 @@ public final class SplitscreenCameraRenderer {
     }
 
     public static void beginPrimaryViewport(Minecraft client) {
-        if (renderingExtraPass || !shouldSplitRender(client)) {
-            return;
-        }
-        int fbW = client.getWindow().getWidth();
-        int fbH = client.getWindow().getHeight();
-        List<ViewportRect> viewports = SplitscreenLanClient.getViewportManager().computeViewports(fbW, fbH);
-        if (viewports.isEmpty()) {
-            return;
-        }
-        // Track active viewport 0 in ViewportManager (backend-agnostic for both Vulkan and OpenGL)
+        // Primary player renders into the main RenderTarget normally (zero conflict with other mods)
     }
 
     public static void renderExtraViewports(GameRenderer gameRenderer) {
@@ -44,8 +43,13 @@ public final class SplitscreenCameraRenderer {
             return;
         }
 
-        int fbW = client.getWindow().getWidth();
-        int fbH = client.getWindow().getHeight();
+        RenderTarget mainTarget = client.getMainRenderTarget();
+        if (mainTarget == null) {
+            return;
+        }
+
+        int fbW = mainTarget.width;
+        int fbH = mainTarget.height;
         List<ViewportRect> viewports = SplitscreenLanClient.getViewportManager().computeViewports(fbW, fbH);
         if (viewports.size() < 2) {
             return;
@@ -59,6 +63,8 @@ public final class SplitscreenCameraRenderer {
         }
 
         Entity originalCamera = client.getCameraEntity();
+        MinecraftAccessor accessor = (MinecraftAccessor) client;
+
         renderingExtraPass = true;
         try {
             for (int i = 1; i < viewports.size(); i++) {
@@ -66,20 +72,90 @@ public final class SplitscreenCameraRenderer {
                 if (!vp.isValid()) {
                     continue;
                 }
+
                 Entity targetCamera = findPlayerEntityForSlot(client, sessions, i);
                 if (targetCamera == null) {
                     continue;
                 }
-                // Scoped viewport context ready for RenderPearl/RenderTarget offscreen compositing
-                try (var scope = SplitscreenLanClient.getViewportManager().enterViewport(vp)) {
-                    // Camera target resolved cleanly without raw GL11 calls (100% Vulkan + OpenGL safe)
+
+                TextureTarget offscreen = getOrCreateTarget(i, vp.width(), vp.height());
+                if (offscreen == null) {
+                    continue;
                 }
+
+                try (var scope = SplitscreenLanClient.getViewportManager().enterViewport(vp)) {
+                    accessor.splitscreen$setMainRenderTarget(offscreen);
+                    client.setCameraEntity(targetCamera);
+                    gameRenderer.renderLevel();
+                } finally {
+                    accessor.splitscreen$setMainRenderTarget(mainTarget);
+                    client.setCameraEntity(originalCamera);
+                }
+
+                // Blit / copy offscreen player camera texture into their viewport region on mainTarget
+                copyToMainTarget(offscreen, mainTarget, vp);
             }
+        } catch (Throwable t) {
+            SplitscreenLanClient.LOGGER.debug("Splitscreen extra viewport render skipped: {}", t.getMessage());
         } finally {
             renderingExtraPass = false;
+            accessor.splitscreen$setMainRenderTarget(mainTarget);
             if (originalCamera != null) {
                 client.setCameraEntity(originalCamera);
             }
+        }
+    }
+
+    private static TextureTarget getOrCreateTarget(int slotIndex, int width, int height) {
+        if (slotIndex < 0 || slotIndex >= EXTRA_TARGETS.length || width <= 0 || height <= 0) {
+            return null;
+        }
+        TextureTarget existing = EXTRA_TARGETS[slotIndex];
+        if (existing != null && existing.width == width && existing.height == height) {
+            return existing;
+        }
+        if (existing != null) {
+            try {
+                existing.destroyBuffers();
+            } catch (Throwable ignored) {
+            }
+        }
+        TextureTarget created = new TextureTarget("splitscreen_p" + (slotIndex + 1), width, height, true);
+        EXTRA_TARGETS[slotIndex] = created;
+        return created;
+    }
+
+    private static void copyToMainTarget(TextureTarget src, RenderTarget dst, ViewportRect vp) {
+        GpuTexture srcTex = src.getColorTexture();
+        GpuTexture dstTex = dst.getColorTexture();
+        if (srcTex == null || dstTex == null) {
+            return;
+        }
+        int copyW = Math.min(src.width, Math.max(0, dst.width - vp.x()));
+        int copyH = Math.min(src.height, Math.max(0, dst.height - vp.y()));
+        if (copyW <= 0 || copyH <= 0) {
+            return;
+        }
+        int destY = Math.max(0, dst.height - (vp.y() + copyH));
+        try {
+            Object encoder = RenderSystem.getDevice().createCommandEncoder();
+            for (Method m : encoder.getClass().getMethods()) {
+                if ("copyTextureToTexture".equals(m.getName()) && m.getParameterCount() == 10) {
+                    // copyTextureToTexture(src, dst, mip, dstX, dstY, srcX, srcY, w, h, aspect/mask)
+                    Class<?> lastParam = m.getParameterTypes()[9];
+                    Object lastArg = (lastParam == int.class) ? 1 : null;
+                    if (lastParam.isEnum() && lastParam.getEnumConstants().length > 0) {
+                        lastArg = lastParam.getEnumConstants()[0];
+                    }
+                    m.invoke(encoder, srcTex, dstTex, 0, vp.x(), destY, 0, 0, copyW, copyH, lastArg);
+                    return;
+                } else if ("copyTextureToTexture".equals(m.getName()) && m.getParameterCount() == 9) {
+                    m.invoke(encoder, srcTex, dstTex, 0, vp.x(), destY, 0, 0, copyW, copyH);
+                    return;
+                }
+            }
+        } catch (Throwable t) {
+            SplitscreenLanClient.LOGGER.debug("CommandEncoder copyTextureToTexture warning: {}", t.getMessage());
         }
     }
 
