@@ -6,9 +6,13 @@ import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.InactivityFpsLimit;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Applies polled SDL3 Gamepad / Generic Joystick InputState to this instance's assigned player slot (P1..P4).
@@ -67,8 +71,14 @@ public final class GamepadInputApplier {
 
     public static void applyToActiveSlot(Minecraft client, InputRouter inputRouter) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
-        if (config.isSplitscreenEnabled() && client.options.pauseOnLostFocus) {
-            client.options.pauseOnLostFocus = false;
+        if (config.isSplitscreenEnabled()) {
+            if (client.options.pauseOnLostFocus) {
+                client.options.pauseOnLostFocus = false;
+            }
+            // Prevent unfocused splitscreen window from dropping FPS (lagging)
+            if (client.options.inactivityFpsLimit().get() != InactivityFpsLimit.MINIMIZED) {
+                client.options.inactivityFpsLimit().set(InactivityFpsLimit.MINIMIZED);
+            }
         }
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
@@ -138,6 +148,13 @@ public final class GamepadInputApplier {
         // Rising-edge clicks so Minecraft's consumeClick() triggers immediately for all actions
         if (state.attack && !prevAttackPressed) {
             KeyMapping.click(client.options.keyAttack.getDefaultKey());
+        }
+        // Continuous block mining even when this split-screen window is unfocused (mouse not grabbed)
+        if (state.attack && client.gameMode != null && client.hitResult instanceof BlockHitResult bhr
+                && bhr.getType() == HitResult.Type.BLOCK) {
+            if (client.gameMode.continueDestroyBlock(bhr.getBlockPos(), bhr.getDirection())) {
+                player.swing(InteractionHand.MAIN_HAND);
+            }
         }
         if (state.useItem && !prevUsePressed) {
             KeyMapping.click(client.options.keyUse.getDefaultKey());
