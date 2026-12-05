@@ -29,13 +29,17 @@ public final class SplitscreenInstanceLauncher {
             List<String> cmd = new ArrayList<>();
             cmd.add(javaBin);
 
-            // Preserve essential JVM arguments (natives, memory, fabric/knot properties)
+            // Preserve essential JVM arguments while capping child RAM (-Xms512M -Xmx1G) to stay lightweight
             for (String vmArg : ManagementFactory.getRuntimeMXBean().getInputArguments()) {
-                if (vmArg.startsWith("-Dsplitscreen.")) {
+                if (vmArg.startsWith("-Dsplitscreen.")
+                        || vmArg.startsWith("-Xmx")
+                        || vmArg.startsWith("-Xms")) {
                     continue;
                 }
                 cmd.add(vmArg);
             }
+            cmd.add("-Xms512M");
+            cmd.add("-Xmx1G");
 
             cmd.add("-Dsplitscreen.slot=" + targetSlot);
             if (lanPort > 0) {

@@ -4,11 +4,14 @@ import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.SplitscreenConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.util.HttpUtil;
+import net.minecraft.world.level.GameType;
+
+import java.lang.reflect.Method;
 
 /**
- * Tracks the active local LAN endpoint for single-window split-screen sessions.
- * Automatically detects when the integrated server is published to LAN so Player 2..4 slots
- * can attach over loopback LAN with zero Mixin conflicts.
+ * Manages the local LAN endpoint for split-screen sessions.
+ * Automatically publishes the integrated singleplayer server to LAN when a 2nd player joins.
  */
 public final class LanSplitscreenBridge {
     private String lanHost = "127.0.0.1";
@@ -26,15 +29,52 @@ public final class LanSplitscreenBridge {
             if (port > 0 && port != this.lanPort) {
                 this.lanHost = "127.0.0.1";
                 this.lanPort = port;
-                SplitscreenLanClient.LOGGER.info(
-                        "Detected published LAN server on {}:{} for Splitscreen.",
-                        lanHost,
-                        lanPort
-                );
             }
         } else if (server != null) {
             this.lanPort = -1;
         }
+    }
+
+    /**
+     * Ensures the integrated server is published to LAN on a local port and returns that port.
+     */
+    public int ensureLanPublished(Minecraft client) {
+        if (client == null) {
+            return -1;
+        }
+        IntegratedServer server = client.getSingleplayerServer();
+        if (server == null) {
+            return lanPort;
+        }
+        if (server.isPublished() && server.getPort() > 0) {
+            this.lanPort = server.getPort();
+            return this.lanPort;
+        }
+
+        int port = HttpUtil.getAvailablePort();
+        GameType gameType = server.getDefaultGameType();
+        try {
+            for (Method m : server.getClass().getMethods()) {
+                if ("publishServer".equals(m.getName())) {
+                    Class<?>[] params = m.getParameterTypes();
+                    Object res = null;
+                    if (params.length == 3) {
+                        res = m.invoke(server, gameType, false, port);
+                    } else if (params.length == 4) {
+                        res = m.invoke(server, gameType, false, port, false);
+                    }
+                    if (Boolean.TRUE.equals(res) || server.isPublished()) {
+                        this.lanHost = "127.0.0.1";
+                        this.lanPort = server.getPort() > 0 ? server.getPort() : port;
+                        SplitscreenLanClient.LOGGER.info("Auto-published world to LAN on 127.0.0.1:{}", this.lanPort);
+                        return this.lanPort;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            SplitscreenLanClient.LOGGER.warn("Auto-publish LAN failed (open to LAN manually if needed): {}", t.getMessage());
+        }
+        return this.lanPort;
     }
 
     public void reset() {

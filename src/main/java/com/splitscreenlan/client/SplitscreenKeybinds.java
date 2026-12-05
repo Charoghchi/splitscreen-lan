@@ -27,6 +27,7 @@ public final class SplitscreenKeybinds {
     private static KeyMapping cycleLayoutKey;
     private static KeyMapping openConfigKey;
     private static int tickCounter = 0;
+    private static int lastPeerCount = 0;
 
     private SplitscreenKeybinds() {
     }
@@ -97,6 +98,11 @@ public final class SplitscreenKeybinds {
             tickCounter = 0;
             int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().getLanPort();
             udp.broadcastHeartbeat(config, lanPort);
+            int currentPeers = udp.getActivePeerCount();
+            if (currentPeers != lastPeerCount) {
+                lastPeerCount = currentPeers;
+                SplitscreenWindowController.syncWindowLayout(client);
+            }
         }
         if (udp.consumeRemoteLayoutDirty()) {
             SplitscreenWindowController.syncWindowLayout(client);
