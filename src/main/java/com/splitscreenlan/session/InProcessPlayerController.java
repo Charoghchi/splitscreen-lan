@@ -10,11 +10,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Map;
@@ -160,37 +156,6 @@ public final class InProcessPlayerController {
                 player.swing(InteractionHand.MAIN_HAND);
                 return;
             }
-        }
-
-        BlockHitResult bhr = player.level().clip(new ClipContext(
-                eyePos,
-                endPos,
-                ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE,
-                player
-        ));
-        if (bhr.getType() == HitResult.Type.BLOCK) {
-            if (attack) {
-                player.level().destroyBlock(bhr.getBlockPos(), true, player);
-                player.swing(InteractionHand.MAIN_HAND);
-            } else if (useItem) {
-                tryUseItemOnBlock(player, bhr);
-                player.swing(InteractionHand.MAIN_HAND);
-            }
-        }
-    }
-
-    private static void tryUseItemOnBlock(ServerPlayer player, BlockHitResult bhr) {
-        try {
-            ItemStack held = player.getMainHandItem();
-            Object gm = ServerPlayer.class.getField("gameMode").get(player);
-            for (var m : gm.getClass().getMethods()) {
-                if ("useItemOn".equals(m.getName()) && m.getParameterCount() == 5) {
-                    m.invoke(gm, player, player.level(), held, InteractionHand.MAIN_HAND, bhr);
-                    return;
-                }
-            }
-        } catch (Throwable ignored) {
         }
     }
 
