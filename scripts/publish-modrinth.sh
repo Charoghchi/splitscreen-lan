@@ -223,11 +223,25 @@ upload_version() {
       file_parts:["file"], primary_file:"file"}')"
   printf '%s' "${data}" > /tmp/mr_version_data.json
 
-  say "Uploading ${name} ${ver} ($(basename "${jar}"))"
-  code="$(curl -sS -o /tmp/mr_ver.json -w '%{http_code}' -X POST "${API}/version" \
-    -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
-    -F "data=</tmp/mr_version_data.json;type=application/json" \
-    -F "file=@${jar};type=application/java-archive")"
+  local attempt=1
+  while : ; do
+    say "Uploading ${name} ${ver} ($(basename "${jar}"))"
+    code="$(curl -sS -o /tmp/mr_ver.json -w '%{http_code}' -X POST "${API}/version" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+      -F "data=</tmp/mr_version_data.json;type=application/json" \
+      -F "file=@${jar};type=application/java-archive")"
+
+    # A version number can only exist once; publish a suffixed one when it is taken.
+    if [[ "${code}" == "400" && "${attempt}" == "1" ]] && grep -qi 'already exist\|duplicate\|unique' /tmp/mr_ver.json; then
+      warn "Version ${ver} already exists on Modrinth - retrying as ${ver}-2"
+      ver="${ver}-2"
+      data="$(jq -c --arg ver "${ver}" '.version_number = $ver' <<< "${data}")"
+      printf '%s' "${data}" > /tmp/mr_version_data.json
+      attempt=2
+      continue
+    fi
+    break
+  done
 
   if [[ "${code}" == "200" ]]; then
     say "Published ${name} ${ver}: https://modrinth.com/mod/${pid}/version/${ver}"
