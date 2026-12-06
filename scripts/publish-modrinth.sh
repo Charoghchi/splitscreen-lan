@@ -28,6 +28,8 @@ VERSION_TYPE="alpha"
 [[ "${MOD_VERSION}" == *"beta"* ]] && VERSION_TYPE="beta"
 
 MAIN_SLUG="${MODRINTH_SLUG:-splitscreen-lan}"
+PROP_MAIN_ID="$(sed -n 's/^modrinth_project_id=//p' "${ROOT}/gradle.properties" 2>/dev/null)"
+PROP_LIB_ID="$(sed -n 's/^modrinth_hakulib_project_id=//p' "${ROOT}/gradle.properties" 2>/dev/null)"
 LIB_SLUG="${MODRINTH_HAKULIB_SLUG:-hakulib}"
 CHECK_ONLY=0
 
@@ -183,6 +185,7 @@ ensure_project() {
     fi
     id="$(jq -r '.id // empty' /tmp/mr_created.json)"
     CREATED_NOW=1
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then printf '::notice::Created project %s with id %s\n' "${slug}" "${id}"; fi
     [[ -n "${id}" ]] || die "Project creation returned no id."
   else
     say "Updating project '${slug}' (${id})"
@@ -287,8 +290,8 @@ if [[ -z "${SKIP_HAKULIB:-}" ]]; then
       body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
       source_url:"https://github.com/Charoghchi/splitscreen-lan",
       issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
-  if [[ -n "${MODRINTH_HAKULIB_PROJECT_ID:-}" ]]; then
-    LIB_ID="${MODRINTH_HAKULIB_PROJECT_ID}"
+  if [[ -n "${MODRINTH_HAKULIB_PROJECT_ID:-}" || -n "${PROP_LIB_ID:-}" ]]; then
+    LIB_ID="${MODRINTH_HAKULIB_PROJECT_ID:-${PROP_LIB_ID}}"
   else
     ensure_project "${LIB_SLUG}" "${LIB_PAYLOAD}"
     LIB_ID="${ENSURED_ID}"
@@ -311,8 +314,8 @@ MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}
     source_url:"https://github.com/Charoghchi/splitscreen-lan",
     issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
 
-if [[ -n "${MODRINTH_PROJECT_ID:-}" ]]; then
-  MAIN_ID="${MODRINTH_PROJECT_ID}"
+if [[ -n "${MODRINTH_PROJECT_ID:-}" || -n "${PROP_MAIN_ID:-}" ]]; then
+  MAIN_ID="${MODRINTH_PROJECT_ID:-${PROP_MAIN_ID}}"
 else
   ensure_project "${MAIN_SLUG}" "${MAIN_PAYLOAD}"
   MAIN_ID="${ENSURED_ID}"
