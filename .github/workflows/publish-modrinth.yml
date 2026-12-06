@@ -44,7 +44,8 @@ jobs:
             exit 0
           fi
           chmod +x scripts/publish-modrinth.sh
-          scripts/publish-modrinth.sh --check
+          set -o pipefail
+          scripts/publish-modrinth.sh --check 2>&1 | tee /tmp/publish.log
 
       - name: Publish to Modrinth
         env:
@@ -59,4 +60,16 @@ jobs:
           fi
           extra=""
           if [ -n "${VERSION_TYPE:-}" ]; then extra="--version-type ${VERSION_TYPE}"; fi
-          scripts/publish-modrinth.sh ${extra}
+          set -o pipefail
+          scripts/publish-modrinth.sh ${extra} 2>&1 | tee -a /tmp/publish.log
+
+      - name: Surface the Modrinth error in the run summary
+        if: failure()
+        run: |
+          if [ -f /tmp/publish.log ]; then
+            echo "### Last lines of the publish log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 25 /tmp/publish.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do echo "::error::$line"; done < <(tail -n 12 /tmp/publish.log)
+          fi
