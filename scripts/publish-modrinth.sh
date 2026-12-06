@@ -229,7 +229,7 @@ LIB_ID=""
 if [[ -z "${SKIP_HAKULIB:-}" ]]; then
   LIB_BODY="$(cat "${ROOT}/modrinth/hakulib-description.md" 2>/dev/null || echo 'Shared Fabric 26.3 library mod.')"
   LIB_PAYLOAD="$(jq -nc --arg slug "${LIB_SLUG}" --arg body "${LIB_BODY}" --argjson cats "${CATS_LIB}" \
-    '{slug:$slug, title:"HakuLib", project_type:"mod",
+    '{slug:$slug, title:"HakuLib", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:false,
       description:"Shared Fabric 26.3 library mod: universal SDL3 controller support, borderless window layout and config utilities.",
       body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
       source_url:"https://github.com/Charoghchi/splitscreen-lan",
@@ -252,7 +252,7 @@ DEPS="$( {
 } | jq -sc '.' )"
 
 MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}")" --argjson cats "${CATS_MAIN}" \
-  '{slug:$slug, title:"Splitscreen LAN", project_type:"mod",
+  '{slug:$slug, title:"Splitscreen LAN", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:false,
     description:"a simple mod that adds splitscreen to minecraft",
     body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
     source_url:"https://github.com/Charoghchi/splitscreen-lan",
