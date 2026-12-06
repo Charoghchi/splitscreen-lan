@@ -52,7 +52,15 @@ die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- token check
 : "${MODRINTH_TOKEN:?Set MODRINTH_TOKEN to a Modrinth API token}"
-[[ "${MODRINTH_TOKEN}" == mrp_* ]] || warn "Modrinth tokens normally start with 'mrp_' - continuing anyway."
+
+# Most 401s are caused by a pasted token that carries spaces, quotes or a newline.
+CLEAN_TOKEN="$(printf '%s' "${MODRINTH_TOKEN}" | tr -d '\r\n' | sed -e 's/^[[:space:]"'"'"']*//' -e 's/[[:space:]"'"'"']*$//')"
+if [[ "${CLEAN_TOKEN}" != "${MODRINTH_TOKEN}" ]]; then
+  warn "Removed quotes/whitespace from the token (length ${#MODRINTH_TOKEN} -> ${#CLEAN_TOKEN})."
+  MODRINTH_TOKEN="${CLEAN_TOKEN}"
+fi
+say "Token: ${#MODRINTH_TOKEN} chars, starts with '${MODRINTH_TOKEN:0:4}'"
+[[ "${MODRINTH_TOKEN}" == mrp_* ]] || warn "Modrinth personal access tokens start with 'mrp_' - is this the right value?"
 
 say "Checking token"
 HTTP="$(curl -sS -o /tmp/mr_user.json -w '%{http_code}' \
