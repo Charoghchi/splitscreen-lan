@@ -13,6 +13,7 @@
     "issues": "https://github.com/Charoghchi/splitscreen-lan/issues"
   },
   "license": "MIT",
+  "icon": "assets/splitscreen-lan/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [

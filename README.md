@@ -6,6 +6,10 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 
 > **Status:** Active development (`0.1.0-alpha.1`)
 
+<p>
+  <a href="https://modrinth.com/mod/splitscreen-lan"><img src="https://img.shields.io/badge/Download-Modrinth-1bd96a?style=for-the-badge&logo=modrinth&logoColor=white" alt="Download on Modrinth"></a>
+</p>
+
 ---
 
 ## Features
