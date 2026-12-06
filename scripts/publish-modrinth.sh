@@ -47,7 +47,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
+warn() {
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then printf '::warning::%s\n' "$(printf '%s' "$*" | tr '\n' ' ')"; fi
+  printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2
+}
 die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- token check
@@ -176,7 +179,7 @@ ensure_project() {
     [[ -n "${id}" ]] || die "Project creation returned no id."
   else
     say "Updating project '${slug}' (${id})"
-    jq '{body, description, categories, source_url, issues_url}' <<< "${payload}" \
+    jq '{body, description, categories, source_url, issues_url, client_side, server_side}' <<< "${payload}" \
       | curl -sS -o /dev/null -X PATCH "${API}/project/${id}" \
           -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
           -H "Content-Type: application/json" --data-binary @-
@@ -206,7 +209,8 @@ upload_version() {
     --arg vtype "${vtype}" --argjson deps "${deps}" \
     '{project_id:$pid, name:$name, version_number:$ver, changelog:$changelog,
       dependencies:$deps, game_versions:[$mc], version_type:$vtype, loaders:["fabric"],
-      featured:false, file_parts:["file"], primary_file:"file"}')"
+      featured:false, environment:"client_only",
+      file_parts:["file"], primary_file:"file"}')"
   printf '%s' "${data}" > /tmp/mr_version_data.json
 
   say "Uploading ${name} ${ver} ($(basename "${jar}"))"
@@ -222,6 +226,33 @@ upload_version() {
     [[ "${code}" == "401" || "${code}" == "403" ]] && die "Token lacks VERSION_CREATE / VERSION_WRITE scope."
     die "Version upload failed (HTTP ${code})."
   fi
+}
+
+# Modrinth requires every version to declare its environment; older uploads may lack it.
+# `environment` cannot be changed with PATCH, so such versions are deleted and re-uploaded.
+version_ids_without_environment() {
+  curl -sS -H "User-Agent: ${UA}" "${API}/project/$1/version" \
+    | jq -r '.[] | select((.environment // "unknown") == "unknown") | "\(.id) \(.version_number)"' 2>/dev/null
+}
+
+version_numbers() {
+  curl -sS -H "User-Agent: ${UA}" "${API}/project/$1/version" | jq -r '.[].version_number' 2>/dev/null
+}
+
+drop_versions_without_environment() {
+  local pid="$1" slug="$2" vid vnum code removed=0
+  while read -r vid vnum; do
+    [[ -z "${vid}" ]] && continue
+    code="$(curl -sS -o /tmp/mr_del.json -w '%{http_code}' -X DELETE "${API}/version/${vid}" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}")"
+    if [[ "${code}" == "204" || "${code}" == "200" ]]; then
+      say "Removed version ${vnum} (no environment set) so it can be re-uploaded"
+      removed=1
+    else
+      warn "Could not remove version ${vnum} (HTTP ${code}): $(head -c 150 /tmp/mr_del.json). Add the VERSION_DELETE scope to the token, or delete it on https://modrinth.com/mod/${slug}/versions"
+    fi
+  done < <(version_ids_without_environment "${pid}")
+  return 0
 }
 
 # Projects must be created as drafts, then submitted for review after the first version exists.
@@ -281,13 +312,40 @@ else
 fi
 
 if [[ -n "${LIB_ID}" && -f "${JAR_LIB:-}" ]]; then
-  upload_version "${LIB_ID}" "HakuLib" "${HAKULIB_VERSION}" "${JAR_LIB}" "release" \
+  drop_versions_without_environment "${LIB_ID}" "${LIB_SLUG}"
+  LIB_VER="${HAKULIB_VERSION}"
+  if grep -qx "${LIB_VER}" <<< "$(version_numbers "${LIB_ID}")"; then
+    LIB_VER="${HAKULIB_VERSION}-2"
+    warn "Version ${HAKULIB_VERSION} already exists and could not be replaced - publishing ${LIB_VER} instead."
+  fi
+  upload_version "${LIB_ID}" "HakuLib" "${LIB_VER}" "${JAR_LIB}" "release" \
     "$(dep "fabric-api" "required" | jq -sc '.')"
 fi
 
-upload_version "${MAIN_ID}" "Splitscreen LAN" "${MOD_VERSION}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
+drop_versions_without_environment "${MAIN_ID}" "${MAIN_SLUG}"
+MAIN_VER="${MOD_VERSION}"
+if grep -qx "${MAIN_VER}" <<< "$(version_numbers "${MAIN_ID}")"; then
+  MAIN_VER="${MOD_VERSION}-2"
+  warn "Version ${MOD_VERSION} already exists and could not be replaced - publishing ${MAIN_VER} instead."
+fi
+
+upload_version "${MAIN_ID}" "Splitscreen LAN" "${MAIN_VER}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
+
+report_status() {
+  local id="$1" slug="$2" st req left
+  st="$(curl -sS -H "User-Agent: ${UA}" "${API}/project/${id}" | jq -r '.status // "?"')"
+  req="$(curl -sS -H "User-Agent: ${UA}" "${API}/project/${id}" | jq -r '.requested_status // "-"')"
+  say "Project ${slug}: status=${st} requested=${req}"
+  [[ "${st}" == "draft" ]] && warn "Project ${slug} is still a draft - open https://modrinth.com/mod/${slug}/settings and submit it for review."
+  left="$(version_ids_without_environment "${id}")"
+  [[ -n "${left}" ]] && warn "Project ${slug} still has versions with an unset environment: $(echo ${left} | tr '\n' ' ')"
+  return 0
+}
 
 [[ -n "${LIB_ID}" ]] && submit_for_review "${LIB_ID}" "HakuLib" "${LIB_SLUG}"
 submit_for_review "${MAIN_ID}" "Splitscreen LAN" "${MAIN_SLUG}"
+
+report_status "${LIB_ID:-}" "${LIB_SLUG}"
+report_status "${MAIN_ID}" "${MAIN_SLUG}"
 
 say "Done -> https://modrinth.com/mod/${MAIN_SLUG}"
