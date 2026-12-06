@@ -49,6 +49,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+notice() {
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then printf '::notice::%s\n' "$(printf '%s' "$*" | tr '\n' ' ')"; fi
+  printf '\033[1;35m[i]\033[0m %s\n' "$*"
+}
+
 warn() {
   if [[ -n "${GITHUB_ACTIONS:-}" ]]; then printf '::warning::%s\n' "$(printf '%s' "$*" | tr '\n' ' ')"; fi
   printf '\033[1;33m[!]\033[0m %s\n' "$*" >&2
@@ -283,7 +288,7 @@ drop_versions_without_environment() {
 submit_for_review() {
   local id="$1" name="$2" slug="$3" code
   say "Submitting ${name} for review"
-  code="$(printf '{"status":"approved"}' | curl -sS -o /tmp/mr_submit.json -w '%{http_code}' -X PATCH "${API}/project/${id}" \
+  code="$(printf '{"status":"processing"}' | curl -sS -o /tmp/mr_submit.json -w '%{http_code}' -X PATCH "${API}/project/${id}" \
     -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
     -H "Content-Type: application/json" --data-binary @-)"
   if [[ "${code}" == "204" || "${code}" == "200" ]]; then
@@ -356,11 +361,14 @@ fi
 upload_version "${MAIN_ID}" "Splitscreen LAN" "${MAIN_VER}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
 
 report_status() {
-  local id="$1" slug="$2" st req left
+  local id="$1" slug="$2" st req env vers left
   st="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}" | jq -r '.status // "?"')"
   req="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}" | jq -r '.requested_status // "-"')"
-  say "Project ${slug}: status=${st} requested=${req}"
-  [[ "${st}" == "draft" ]] && warn "Project ${slug} is still a draft - open https://modrinth.com/mod/${slug}/settings and submit it for review."
+  env="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}" | jq -r '(.environment // []) | join(",")')"
+  vers="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}/version" \
+    | jq -r '[.[] | "\(.version_number)=\(.environment // "unknown")"] | join(" ")')"
+  notice "project ${slug}: status=${st} requested=${req} environment=${env:-none} versions=${vers:-none}"
+  [[ "${st}" == "draft" ]] && warn "Project ${slug} is still a draft - submission did not go through."
   left="$(version_ids_without_environment "${id}")"
   [[ -n "${left}" ]] && warn "Project ${slug} still has versions with an unset environment: $(echo ${left} | tr '\n' ' ')"
   return 0
