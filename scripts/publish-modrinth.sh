@@ -5,21 +5,19 @@
 # Usage:
 #   MODRINTH_TOKEN=mrp_xxx scripts/publish-modrinth.sh
 #   MODRINTH_TOKEN=mrp_xxx scripts/publish-modrinth.sh --version-type beta
+#   MODRINTH_TOKEN=mrp_xxx scripts/publish-modrinth.sh --check      # dry run: token + metadata only
 #
 # Optional environment variables:
 #   MODRINTH_PROJECT_ID          - reuse an existing "splitscreen-lan" project
 #   MODRINTH_HAKULIB_PROJECT_ID  - reuse an existing "hakulib" project
-#   MODRINTH_VERSION             - override the version number (default: gradle.properties)
 #
-# Requirements: bash, curl, jq  (no python, no Node, no Gradle plugin needed)
+# Requirements: bash, curl, jq
 #
-set -euo pipefail
+set -uo pipefail
 
 API="https://api.modrinth.com/v2"
 UA="Charoghchi/splitscreen-lan/0.1.0 (https://github.com/Charoghchi/splitscreen-lan)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-: "${MODRINTH_TOKEN:?Set MODRINTH_TOKEN to a Modrinth API token (Settings -> PATs, scopes: PROJECT_CREATE, PROJECT_WRITE, VERSION_CREATE)}"
 
 MOD_VERSION="$(sed -n 's/^mod_version=//p' "${ROOT}/gradle.properties")"
 HAKULIB_VERSION="$(sed -n 's/^hakulib_version=//p' "${ROOT}/gradle.properties")"
@@ -29,163 +27,224 @@ VERSION_TYPE="alpha"
 [[ "${MOD_VERSION}" == *"alpha"* ]] || VERSION_TYPE="release"
 [[ "${MOD_VERSION}" == *"beta"* ]] && VERSION_TYPE="beta"
 
+MAIN_SLUG="${MODRINTH_SLUG:-splitscreen-lan}"
+LIB_SLUG="${MODRINTH_HAKULIB_SLUG:-hakulib}"
+CHECK_ONLY=0
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --version) MOD_VERSION="$2"; shift 2 ;;
     --version-type) VERSION_TYPE="$2"; shift 2 ;;
+    --game-version) MC_VERSION="$2"; shift 2 ;;
+    --slug) MAIN_SLUG="$2"; shift 2 ;;
     --jar) JAR_MAIN="$2"; shift 2 ;;
     --hakulib-jar) JAR_LIB="$2"; shift 2 ;;
     --skip-hakulib) SKIP_HAKULIB=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    --check) CHECK_ONLY=1; shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 
+say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[!]\033[0m %s\n' "$*"; }
+die()  { printf '\033[1;31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- token check
+: "${MODRINTH_TOKEN:?Set MODRINTH_TOKEN to a Modrinth API token}"
+[[ "${MODRINTH_TOKEN}" == mrp_* ]] || warn "Modrinth tokens normally start with 'mrp_' - continuing anyway."
+
+say "Checking token"
+HTTP="$(curl -sS -o /tmp/mr_user.json -w '%{http_code}' \
+  -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" "${API}/user" || echo 000)"
+case "${HTTP}" in
+  200) ;;
+  401) die "Token rejected (HTTP 401). Regenerate the PAT at https://modrinth.com/settings/pats and check for stray spaces/newlines in the secret." ;;
+  000) die "Cannot reach api.modrinth.com - check your internet connection / proxy." ;;
+  *) die "Token check failed with HTTP ${HTTP}: $(head -c 300 /tmp/mr_user.json)" ;;
+esac
+ACCOUNT="$(jq -r '.username // "unknown"' /tmp/mr_user.json)"
+say "Publishing as: ${ACCOUNT}  (https://modrinth.com/user/${ACCOUNT})"
+
+# ---------------------------------------------------------------- game version
+TAGS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/game_version" || echo '[]')"
+if jq -e --arg v "${MC_VERSION}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
+  say "Game version ${MC_VERSION} is available on Modrinth"
+else
+  FALLBACK="$(jq -r '[.[] | select(.version | startswith("26.")) | .version] | .[0] // empty' <<< "${TAGS}" 2>/dev/null)"
+  if [[ -n "${FALLBACK}" && "${CHECK_ONLY}" == "0" ]]; then
+    warn "Modrinth does not list Minecraft ${MC_VERSION} yet - publishing for ${FALLBACK} instead."
+    warn "Override with: --game-version <version>"
+    MC_VERSION="${FALLBACK}"
+  else
+    warn "Minecraft ${MC_VERSION} is not listed on Modrinth. Latest 26.x there: ${FALLBACK:-none}"
+    [[ "${CHECK_ONLY}" == "1" ]] || die "Aborting before upload. Use --game-version to pick another."
+  fi
+fi
+
+# ---------------------------------------------------------------- categories
+WANTED_MAIN='["game-mechanics","utility","social","client-side"]'
+WANTED_LIB='["library","client-side"]'
+VALID_CATS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/category" 2>/dev/null | jq -r '.[] | select(.project_type=="mod") | .name' 2>/dev/null)"
+if [[ -n "${VALID_CATS}" ]]; then
+  CATS_MAIN="$(jq -c --argjson want "${WANTED_MAIN}" --arg valid "$(echo "${VALID_CATS}" | tr '\n' ' ')" \
+    '[ $want[] | select( " " + $valid + " " | contains(" " + . + " ") ) ]' 2>/dev/null || echo "${WANTED_MAIN}")"
+  CATS_LIB="$(jq -c --argjson want "${WANTED_LIB}" --arg valid "$(echo "${VALID_CATS}" | tr '\n' ' ')" \
+    '[ $want[] | select( " " + $valid + " " | contains(" " + . + " ") ) ]' 2>/dev/null || echo "${WANTED_LIB}")"
+  [[ "$(jq 'length' <<< "${CATS_MAIN}")" -gt 0 ]] || CATS_MAIN='["utility"]'
+  [[ "$(jq 'length' <<< "${CATS_LIB}")" -gt 0 ]] || CATS_LIB='["library"]'
+else
+  CATS_MAIN="${WANTED_MAIN}"
+  CATS_LIB="${WANTED_LIB}"
+fi
+say "Categories: $(jq -r 'join(", ")' <<< "${CATS_MAIN}")"
+
+# ---------------------------------------------------------------- jars
 pick_jar() {
-  local dir="$1" pattern="$2"
-  local found
-  found="$(find "$dir" -maxdepth 1 -name "${pattern}" ! -name '*-sources.jar' ! -name '*-dev.jar' | head -n 1)"
-  echo "$found"
+  find "$1" -maxdepth 1 -name "$2" ! -name '*-sources.jar' ! -name '*-dev.jar' 2>/dev/null | head -n 1
 }
 
 JAR_MAIN="${JAR_MAIN:-$(pick_jar "${ROOT}/build/libs" "splitscreen-lan-*.jar")}"
 JAR_LIB="${JAR_LIB:-$(pick_jar "${ROOT}/hakulib/build/libs" "hakulib-*.jar")}"
+
+if [[ "${CHECK_ONLY}" == "1" ]]; then
+  say "Check complete - no upload performed. Main jar: ${JAR_MAIN:-<not built>}"
+  exit 0
+fi
+
+[[ -n "${JAR_MAIN}" && -f "${JAR_MAIN}" ]] || die "Main jar not found. Run './gradlew build' first."
+if [[ -z "${SKIP_HAKULIB:-}" ]] && [[ ! -f "${JAR_LIB:-}" ]]; then
+  die "HakuLib jar not found. Run './gradlew build' first (or pass --skip-hakulib)."
+fi
+
 BODY_FILE="${ROOT}/modrinth/description.md"
 CHANGELOG_FILE="${ROOT}/modrinth/CHANGELOG.md"
 ICON_FILE="${ROOT}/modrinth/icon.png"
 
-say() { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
+ENSURED_ID=""
 
-[[ -f "${JAR_MAIN}" ]] || { echo "Missing main jar (run ./gradlew build first)" >&2; exit 1; }
-if [[ -z "${SKIP_HAKULIB:-}" && ! -f "${JAR_LIB}" ]]; then
-  echo "Missing hakulib jar (run ./gradlew build first)" >&2
-  exit 1
-fi
-
-# GET a project by slug/id. Prints the project id, or nothing when it does not exist.
+# ---------------------------------------------------------------- helpers
 project_id() {
   local ref="$1" code
   code="$(curl -sS -o /tmp/mr_proj.json -w '%{http_code}' -H "User-Agent: ${UA}" "${API}/project/${ref}" || true)"
-  if [[ "${code}" == "200" ]]; then jq -r '.id' /tmp/mr_proj.json; fi
+  [[ "${code}" == "200" ]] && jq -r '.id' /tmp/mr_proj.json
+  return 0
 }
 
-# ensure_project <slug> <create-json>
-# Creates the project when missing, then always refreshes the page body/description.
 ensure_project() {
-  local slug="$1" payload="$2" id
-  id="${MODRINTH_PROJECT_ID:-}"
-  if [[ "${slug}" == "hakulib" ]]; then id="${MODRINTH_HAKULIB_PROJECT_ID:-${id}}"; fi
-  [[ -n "${id}" ]] || id="$(project_id "${slug}")"
+  local slug="$1" payload="$2" id code
+  id="$(project_id "${slug}")"
 
   if [[ -z "${id}" ]]; then
-    say "Creating Modrinth project '${slug}'"
-    curl -sS -X POST "${API}/project" \
-      -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
-      -H "User-Agent: ${UA}" \
-      -H "Content-Type: application/json" \
-      --data-binary "${payload}" > /tmp/mr_created.json
+    say "Creating project '${slug}'"
+    code="$(curl -sS -o /tmp/mr_created.json -w '%{http_code}' -X POST "${API}/project" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+      -H "Content-Type: application/json" --data-binary "${payload}")"
+    if [[ "${code}" != "200" ]]; then
+      echo "Modrinth said: $(cat /tmp/mr_created.json)" >&2
+      if grep -qi 'slug' /tmp/mr_created.json; then
+        die "The slug '${slug}' is already taken on Modrinth. Re-run with: --slug ${slug}-mod"
+      fi
+      [[ "${code}" == "401" || "${code}" == "403" ]] && die "Token lacks PROJECT_CREATE / PROJECT_WRITE scope."
+      die "Project creation failed (HTTP ${code})."
+    fi
     id="$(jq -r '.id // empty' /tmp/mr_created.json)"
-    [[ -n "${id}" ]] || { echo "Project creation failed:" >&2; cat /tmp/mr_created.json >&2; exit 1; }
+    [[ -n "${id}" ]] || die "Project creation returned no id."
   else
-    say "Updating Modrinth project '${slug}' (${id})"
+    say "Updating project '${slug}' (${id})"
     jq '{body, description, categories, source_url, issues_url}' <<< "${payload}" \
-      | curl -sS -X PATCH "${API}/project/${id}" \
-          -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
-          -H "User-Agent: ${UA}" \
-          -H "Content-Type: application/json" \
-          --data-binary @- > /dev/null
+      | curl -sS -o /dev/null -X PATCH "${API}/project/${id}" \
+          -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+          -H "Content-Type: application/json" --data-binary @-
   fi
 
   if [[ -f "${ICON_FILE}" ]]; then
-    say "Uploading project icon"
-    curl -sS -X PATCH "${API}/project/${id}/icon" \
-      -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
-      -H "User-Agent: ${UA}" \
-      -F "icon=@${ICON_FILE}" > /dev/null || true
+    say "Uploading icon"
+    curl -sS -o /dev/null -X PATCH "${API}/project/${id}/icon" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+      -F "icon=@${ICON_FILE}" || warn "Icon upload failed (not fatal)."
   fi
-  echo "${id}"
+  ENSURED_ID="${id}"
 }
 
-# dep <slug> <dependency_type>  -> JSON object, or nothing when the slug is not on Modrinth
 dep() {
   local id
-  id="$(project_id "$1" || true)"
-  if [[ -n "${id}" ]]; then
-    jq -nc --arg id "${id}" --arg t "$2" '{project_id:$id, dependency_type:$t}'
-  fi
+  id="$(project_id "$1")"
+  [[ -n "${id}" ]] && jq -nc --arg id "${id}" --arg t "$2" '{project_id:$id, dependency_type:$t}'
+  return 0
 }
 
-# upload_version <project_id> <name> <version_number> <jar> <version_type> <dependencies-json>
 upload_version() {
   local pid="$1" name="$2" ver="$3" jar="$4" vtype="$5" deps="$6" data code
   data="$(jq -nc \
-    --arg pid "${pid}" \
-    --arg name "${name}" \
-    --arg ver "${ver}" \
-    --arg changelog "$(cat "${CHANGELOG_FILE}")" \
-    --arg mc "${MC_VERSION}" \
-    --arg vtype "${vtype}" \
-    --argjson deps "${deps}" \
+    --arg pid "${pid}" --arg name "${name}" --arg ver "${ver}" \
+    --arg changelog "$(cat "${CHANGELOG_FILE}")" --arg mc "${MC_VERSION}" \
+    --arg vtype "${vtype}" --argjson deps "${deps}" \
     '{project_id:$pid, name:$name, version_number:$ver, changelog:$changelog,
       dependencies:$deps, game_versions:[$mc], version_type:$vtype, loaders:["fabric"],
-      featured:true, file_parts:["file"], primary_file:"file"}')"
+      file_parts:["file"], primary_file:"file"}')"
 
   say "Uploading ${name} ${ver} ($(basename "${jar}"))"
   code="$(curl -sS -o /tmp/mr_ver.json -w '%{http_code}' -X POST "${API}/version" \
-    -H "Authorization: Bearer ${MODRINTH_TOKEN}" \
-    -H "User-Agent: ${UA}" \
+    -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
     -F "data=${data};type=application/json" \
     -F "file=@${jar};type=application/java-archive")"
 
   if [[ "${code}" == "200" ]]; then
-    say "Published: https://modrinth.com/mod/${pid}/version/$(jq -r '.version_number' /tmp/mr_ver.json)"
+    say "Published ${name} ${ver}: https://modrinth.com/mod/${pid}/version/${ver}"
   else
-    echo "Version upload returned HTTP ${code}:" >&2
-    cat /tmp/mr_ver.json >&2
-    exit 1
+    echo "Modrinth said: $(cat /tmp/mr_ver.json)" >&2
+    [[ "${code}" == "401" || "${code}" == "403" ]] && die "Token lacks VERSION_CREATE / VERSION_WRITE scope."
+    die "Version upload failed (HTTP ${code})."
   fi
 }
 
-BODY="$(cat "${BODY_FILE}")"
-
-# ---------------------------------------------------------------- HakuLib (library)
+# ---------------------------------------------------------------- HakuLib
 LIB_ID=""
-if [[ -z "${SKIP_HAKULIB:-}" && -f "${JAR_LIB}" ]]; then
-  LIB_PAYLOAD="$(jq -nc \
-    --arg slug "hakulib" \
-    --arg body "$(cat "${ROOT}/modrinth/hakulib-description.md" 2>/dev/null || echo 'Shared Fabric 26.3 library used by Splitscreen LAN.')" \
-    '{slug:$slug, title:"HakuLib", description:"Shared Fabric 26.3 library mod: universal SDL3 controller support, borderless window layout and config utilities.",
-      body:$body, categories:["library","client-side"], additional_categories:[],
-      client_side:"required", server_side:"unsupported", license_id:"MIT",
-      source_url:"https://github.com/Charoghchi/splitscreen-lan", issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
-  LIB_ID="$(ensure_project "hakulib" "${LIB_PAYLOAD}")"
+if [[ -z "${SKIP_HAKULIB:-}" ]]; then
+  LIB_BODY="$(cat "${ROOT}/modrinth/hakulib-description.md" 2>/dev/null || echo 'Shared Fabric 26.3 library mod.')"
+  LIB_PAYLOAD="$(jq -nc --arg slug "${LIB_SLUG}" --arg body "${LIB_BODY}" --argjson cats "${CATS_LIB}" \
+    '{slug:$slug, title:"HakuLib",
+      description:"Shared Fabric 26.3 library mod: universal SDL3 controller support, borderless window layout and config utilities.",
+      body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
+      source_url:"https://github.com/Charoghchi/splitscreen-lan",
+      issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
+  if [[ -n "${MODRINTH_HAKULIB_PROJECT_ID:-}" ]]; then
+    LIB_ID="${MODRINTH_HAKULIB_PROJECT_ID}"
+  else
+    ensure_project "${LIB_SLUG}" "${LIB_PAYLOAD}"
+    LIB_ID="${ENSURED_ID}"
+  fi
 fi
 
-# ---------------------------------------------------------------- Splitscreen LAN
-DEPS="$(
-  {
-    dep "fabric-api" "required"
-    dep "ferrite-core" "required"
-    [[ -n "${LIB_ID}" ]] && jq -nc --arg id "${LIB_ID}" '{project_id:$id, dependency_type:"required"}'
-    dep "modmenu" "optional"
-    dep "controlify" "optional"
-  } | jq -sc '.'
-)"
+# ---------------------------------------------------------------- main project
+DEPS="$( {
+  dep "fabric-api" "required"
+  dep "ferrite-core" "required"
+  [[ -n "${LIB_ID}" ]] && jq -nc --arg id "${LIB_ID}" '{project_id:$id, dependency_type:"required"}'
+  dep "modmenu" "optional"
+  dep "controlify" "optional"
+} | jq -sc '.' )"
 
-MAIN_PAYLOAD="$(jq -nc \
-  --arg body "${BODY}" \
-  '{slug:"splitscreen-lan", title:"Splitscreen LAN",
+MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}")" --argjson cats "${CATS_MAIN}" \
+  '{slug:$slug, title:"Splitscreen LAN",
     description:"a simple mod that adds splitscreen to minecraft",
-    body:$body, categories:["game-mechanics","utility","social","client-side"], additional_categories:[],
-    client_side:"required", server_side:"unsupported", license_id:"MIT",
-    source_url:"https://github.com/Charoghchi/splitscreen-lan", issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
+    body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
+    source_url:"https://github.com/Charoghchi/splitscreen-lan",
+    issues_url:"https://github.com/Charoghchi/splitscreen-lan/issues"}')"
 
-MAIN_ID="$(ensure_project "splitscreen-lan" "${MAIN_PAYLOAD}")"
+if [[ -n "${MODRINTH_PROJECT_ID:-}" ]]; then
+  MAIN_ID="${MODRINTH_PROJECT_ID}"
+else
+  ensure_project "${MAIN_SLUG}" "${MAIN_PAYLOAD}"
+  MAIN_ID="${ENSURED_ID}"
+fi
 
-if [[ -n "${LIB_ID}" ]]; then
-  upload_version "${LIB_ID}" "HakuLib" "${HAKULIB_VERSION}" "${JAR_LIB}" "release" "$(dep "fabric-api" "required" | jq -sc '.')"
+if [[ -n "${LIB_ID}" && -f "${JAR_LIB:-}" ]]; then
+  upload_version "${LIB_ID}" "HakuLib" "${HAKULIB_VERSION}" "${JAR_LIB}" "release" \
+    "$(dep "fabric-api" "required" | jq -sc '.')"
 fi
 
 upload_version "${MAIN_ID}" "Splitscreen LAN" "${MOD_VERSION}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
 
-say "Done. https://modrinth.com/mod/splitscreen-lan"
+say "Done -> https://modrinth.com/mod/${MAIN_SLUG}"

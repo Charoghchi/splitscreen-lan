@@ -35,6 +35,17 @@ jobs:
       - name: Build mod
         run: gradle build
 
+      - name: Verify Modrinth account and metadata
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          if [ -z "${MODRINTH_TOKEN:-}" ]; then
+            echo "MODRINTH_TOKEN secret is not configured - skipping publish."
+            exit 0
+          fi
+          chmod +x scripts/publish-modrinth.sh
+          scripts/publish-modrinth.sh --check
+
       - name: Publish to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
@@ -46,7 +57,6 @@ jobs:
             echo "MODRINTH_TOKEN secret is not configured - skipping publish."
             exit 0
           fi
-          chmod +x scripts/publish-modrinth.sh
           extra=""
           if [ -n "${VERSION_TYPE:-}" ]; then extra="--version-type ${VERSION_TYPE}"; fi
           scripts/publish-modrinth.sh ${extra}
