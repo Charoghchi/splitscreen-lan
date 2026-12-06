@@ -145,7 +145,8 @@ CREATED_NOW=0
 # ---------------------------------------------------------------- helpers
 project_id() {
   local ref="$1" code
-  code="$(curl -sS -o /tmp/mr_proj.json -w '%{http_code}' -H "User-Agent: ${UA}" "${API}/project/${ref}" || true)"
+  code="$(curl -sS -o /tmp/mr_proj.json -w '%{http_code}' -H "User-Agent: ${UA}" \
+    -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${ref}" || true)"
   [[ "${code}" == "200" ]] && jq -r '.id' /tmp/mr_proj.json
   return 0
 }
@@ -169,7 +170,13 @@ ensure_project() {
     if [[ "${code}" != "200" ]]; then
       echo "Modrinth said: $(cat /tmp/mr_created.json)" >&2
       if grep -qi 'slug' /tmp/mr_created.json; then
-        die "The slug '${slug}' is already taken on Modrinth. Re-run with: --slug ${slug}-mod"
+        id="$(project_id "${slug}")"
+        if [[ -n "${id}" ]]; then
+          say "Using the existing draft project '${slug}' (${id})"
+          ENSURED_ID="${id}"
+          return 0
+        fi
+        die "The slug '${slug}' is already taken on Modrinth (by a project this token cannot read). Re-run with: --slug ${slug}-mod"
       fi
       [[ "${code}" == "401" || "${code}" == "403" ]] && die "Token lacks PROJECT_CREATE / PROJECT_WRITE scope."
       die "Project creation failed (HTTP ${code})."
@@ -231,12 +238,12 @@ upload_version() {
 # Modrinth requires every version to declare its environment; older uploads may lack it.
 # `environment` cannot be changed with PATCH, so such versions are deleted and re-uploaded.
 version_ids_without_environment() {
-  curl -sS -H "User-Agent: ${UA}" "${API}/project/$1/version" \
+  curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/$1/version" \
     | jq -r '.[] | select((.environment // "unknown") == "unknown") | "\(.id) \(.version_number)"' 2>/dev/null
 }
 
 version_numbers() {
-  curl -sS -H "User-Agent: ${UA}" "${API}/project/$1/version" | jq -r '.[].version_number' 2>/dev/null
+  curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/$1/version" | jq -r '.[].version_number' 2>/dev/null
 }
 
 drop_versions_without_environment() {
@@ -333,8 +340,8 @@ upload_version "${MAIN_ID}" "Splitscreen LAN" "${MAIN_VER}" "${JAR_MAIN}" "${VER
 
 report_status() {
   local id="$1" slug="$2" st req left
-  st="$(curl -sS -H "User-Agent: ${UA}" "${API}/project/${id}" | jq -r '.status // "?"')"
-  req="$(curl -sS -H "User-Agent: ${UA}" "${API}/project/${id}" | jq -r '.requested_status // "-"')"
+  st="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}" | jq -r '.status // "?"')"
+  req="$(curl -sS -H "User-Agent: ${UA}" -H "Authorization: Bearer ${MODRINTH_TOKEN}" "${API}/project/${id}" | jq -r '.requested_status // "-"')"
   say "Project ${slug}: status=${st} requested=${req}"
   [[ "${st}" == "draft" ]] && warn "Project ${slug} is still a draft - open https://modrinth.com/mod/${slug}/settings and submit it for review."
   left="$(version_ids_without_environment "${id}")"
