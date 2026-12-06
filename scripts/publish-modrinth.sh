@@ -62,17 +62,24 @@ fi
 say "Token: ${#MODRINTH_TOKEN} chars, starts with '${MODRINTH_TOKEN:0:4}'"
 [[ "${MODRINTH_TOKEN}" == mrp_* ]] || warn "Modrinth personal access tokens start with 'mrp_' - is this the right value?"
 
-say "Checking token"
+say "Checking connection"
 HTTP="$(curl -sS -o /tmp/mr_user.json -w '%{http_code}' \
   -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" "${API}/user" || echo 000)"
 case "${HTTP}" in
-  200) ;;
-  401) die "Token rejected (HTTP 401). Regenerate the PAT at https://modrinth.com/settings/pats and check for stray spaces/newlines in the secret." ;;
-  000) die "Cannot reach api.modrinth.com - check your internet connection / proxy." ;;
-  *) die "Token check failed with HTTP ${HTTP}: $(head -c 300 /tmp/mr_user.json)" ;;
+  200)
+    ACCOUNT="$(jq -r '.username // "unknown"' /tmp/mr_user.json)"
+    say "Publishing as: ${ACCOUNT}  (https://modrinth.com/user/${ACCOUNT})"
+    ;;
+  401)
+    warn "The token cannot read the account (it probably lacks the USER_READ scope) - that is fine as long as it has PROJECT_CREATE, PROJECT_WRITE, VERSION_CREATE and VERSION_WRITE. Continuing."
+    ;;
+  000)
+    die "Cannot reach api.modrinth.com - check your internet connection / proxy."
+    ;;
+  *)
+    warn "Account check returned HTTP ${HTTP}: $(head -c 200 /tmp/mr_user.json)"
+    ;;
 esac
-ACCOUNT="$(jq -r '.username // "unknown"' /tmp/mr_user.json)"
-say "Publishing as: ${ACCOUNT}  (https://modrinth.com/user/${ACCOUNT})"
 
 # ---------------------------------------------------------------- game version
 TAGS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/game_version" || echo '[]')"
