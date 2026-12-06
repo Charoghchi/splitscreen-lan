@@ -100,12 +100,12 @@ fi
 # ---------------------------------------------------------------- categories
 WANTED_MAIN='["game-mechanics","utility","social","client-side"]'
 WANTED_LIB='["library","client-side"]'
-VALID_CATS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/category" 2>/dev/null | jq -r '.[] | select(.project_type=="mod") | .name' 2>/dev/null)"
-if [[ -n "${VALID_CATS}" ]]; then
-  CATS_MAIN="$(jq -c --argjson want "${WANTED_MAIN}" --arg valid "$(echo "${VALID_CATS}" | tr '\n' ' ')" \
-    '[ $want[] | select( " " + $valid + " " | contains(" " + . + " ") ) ]' 2>/dev/null || echo "${WANTED_MAIN}")"
-  CATS_LIB="$(jq -c --argjson want "${WANTED_LIB}" --arg valid "$(echo "${VALID_CATS}" | tr '\n' ' ')" \
-    '[ $want[] | select( " " + $valid + " " | contains(" " + . + " ") ) ]' 2>/dev/null || echo "${WANTED_LIB}")"
+VALID_CATS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/category" 2>/dev/null | jq -c '[.[] | select(.project_type=="mod") | .name]' 2>/dev/null)"
+if [[ -n "${VALID_CATS}" && "${VALID_CATS}" != "null" ]]; then
+  CATS_MAIN="$(jq -c --argjson want "${WANTED_MAIN}" --argjson valid "${VALID_CATS}" \
+    '[ $want[] as $c | select($valid | index($c)) | $c ]')"
+  CATS_LIB="$(jq -c --argjson want "${WANTED_LIB}" --argjson valid "${VALID_CATS}" \
+    '[ $want[] as $c | select($valid | index($c)) | $c ]')"
   [[ "$(jq 'length' <<< "${CATS_MAIN}")" -gt 0 ]] || CATS_MAIN='["utility"]'
   [[ "$(jq 'length' <<< "${CATS_LIB}")" -gt 0 ]] || CATS_LIB='["library"]'
 else

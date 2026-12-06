@@ -67,9 +67,13 @@ jobs:
         if: failure()
         run: |
           if [ -f /tmp/publish.log ]; then
-            echo "### Last lines of the publish log" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -n 25 /tmp/publish.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            while IFS= read -r line; do echo "::error::$line"; done < <(tail -n 12 /tmp/publish.log)
+            CLEAN="$(sed 's/\x1b\[[0-9;]*m//g' /tmp/publish.log | tail -n 25)"
+            {
+              echo "### Last lines of the publish log"
+              echo '```'
+              echo "${CLEAN}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            ONE_LINE="$(printf '%s' "${CLEAN}" | tr '\n' '|' | sed 's/%/%25/g; s/\r//g')"
+            echo "::error title=Modrinth publish failed::${ONE_LINE}"
           fi
