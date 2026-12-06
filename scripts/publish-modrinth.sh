@@ -224,12 +224,27 @@ upload_version() {
   fi
 }
 
+# Projects must be created as drafts, then submitted for review after the first version exists.
+submit_for_review() {
+  local id="$1" name="$2" slug="$3" code
+  say "Submitting ${name} for review"
+  code="$(printf '{"status":"approved"}' | curl -sS -o /tmp/mr_submit.json -w '%{http_code}' -X PATCH "${API}/project/${id}" \
+    -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+    -H "Content-Type: application/json" --data-binary @-)"
+  if [[ "${code}" == "204" || "${code}" == "200" ]]; then
+    say "${name} submitted for review"
+  else
+    warn "Could not submit ${name} automatically (HTTP ${code}): $(head -c 200 /tmp/mr_submit.json)"
+    warn "Open https://modrinth.com/mod/${slug}/settings and click 'Submit for review'."
+  fi
+}
+
 # ---------------------------------------------------------------- HakuLib
 LIB_ID=""
 if [[ -z "${SKIP_HAKULIB:-}" ]]; then
   LIB_BODY="$(cat "${ROOT}/modrinth/hakulib-description.md" 2>/dev/null || echo 'Shared Fabric 26.3 library mod.')"
   LIB_PAYLOAD="$(jq -nc --arg slug "${LIB_SLUG}" --arg body "${LIB_BODY}" --argjson cats "${CATS_LIB}" \
-    '{slug:$slug, title:"HakuLib", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:false,
+    '{slug:$slug, title:"HakuLib", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:true,
       description:"Shared Fabric 26.3 library mod: universal SDL3 controller support, borderless window layout and config utilities.",
       body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
       source_url:"https://github.com/Charoghchi/splitscreen-lan",
@@ -252,7 +267,7 @@ DEPS="$( {
 } | jq -sc '.' )"
 
 MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}")" --argjson cats "${CATS_MAIN}" \
-  '{slug:$slug, title:"Splitscreen LAN", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:false,
+  '{slug:$slug, title:"Splitscreen LAN", project_type:"mod", initial_versions:[], gallery_items:[], is_draft:true,
     description:"a simple mod that adds splitscreen to minecraft",
     body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
     source_url:"https://github.com/Charoghchi/splitscreen-lan",
@@ -271,5 +286,8 @@ if [[ -n "${LIB_ID}" && -f "${JAR_LIB:-}" ]]; then
 fi
 
 upload_version "${MAIN_ID}" "Splitscreen LAN" "${MOD_VERSION}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
+
+[[ -n "${LIB_ID}" ]] && submit_for_review "${LIB_ID}" "HakuLib" "${LIB_SLUG}"
+submit_for_review "${MAIN_ID}" "Splitscreen LAN" "${MAIN_SLUG}"
 
 say "Done -> https://modrinth.com/mod/${MAIN_SLUG}"
