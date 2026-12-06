@@ -137,6 +137,7 @@ CHANGELOG_FILE="${ROOT}/modrinth/CHANGELOG.md"
 ICON_FILE="${ROOT}/modrinth/icon.png"
 
 ENSURED_ID=""
+CREATED_NOW=0
 
 # ---------------------------------------------------------------- helpers
 project_id() {
@@ -152,9 +153,16 @@ ensure_project() {
 
   if [[ -z "${id}" ]]; then
     say "Creating project '${slug}'"
+    # Modrinth expects multipart/form-data here: a JSON `data` field plus an optional icon file.
+    printf '%s' "${payload}" > /tmp/mr_project_payload.json
+    ICON_ARGS=()
+    if [[ -f "${ICON_FILE}" ]]; then
+      ICON_ARGS=(-F "icon=@${ICON_FILE};type=image/png")
+    fi
     code="$(curl -sS -o /tmp/mr_created.json -w '%{http_code}' -X POST "${API}/project" \
       -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
-      -H "Content-Type: application/json" --data-binary "${payload}")"
+      -F "data=</tmp/mr_project_payload.json;type=application/json" \
+      ${ICON_ARGS[@]+"${ICON_ARGS[@]}"})"
     if [[ "${code}" != "200" ]]; then
       echo "Modrinth said: $(cat /tmp/mr_created.json)" >&2
       if grep -qi 'slug' /tmp/mr_created.json; then
@@ -164,6 +172,7 @@ ensure_project() {
       die "Project creation failed (HTTP ${code})."
     fi
     id="$(jq -r '.id // empty' /tmp/mr_created.json)"
+    CREATED_NOW=1
     [[ -n "${id}" ]] || die "Project creation returned no id."
   else
     say "Updating project '${slug}' (${id})"
@@ -173,7 +182,7 @@ ensure_project() {
           -H "Content-Type: application/json" --data-binary @-
   fi
 
-  if [[ -f "${ICON_FILE}" ]]; then
+  if [[ -n "${id}" && -f "${ICON_FILE}" && "${CREATED_NOW:-0}" != "1" ]]; then
     say "Uploading icon"
     curl -sS -o /dev/null -X PATCH "${API}/project/${id}/icon" \
       -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
@@ -197,12 +206,13 @@ upload_version() {
     --arg vtype "${vtype}" --argjson deps "${deps}" \
     '{project_id:$pid, name:$name, version_number:$ver, changelog:$changelog,
       dependencies:$deps, game_versions:[$mc], version_type:$vtype, loaders:["fabric"],
-      file_parts:["file"], primary_file:"file"}')"
+      featured:false, file_parts:["file"], primary_file:"file"}')"
+  printf '%s' "${data}" > /tmp/mr_version_data.json
 
   say "Uploading ${name} ${ver} ($(basename "${jar}"))"
   code="$(curl -sS -o /tmp/mr_ver.json -w '%{http_code}' -X POST "${API}/version" \
     -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
-    -F "data=${data};type=application/json" \
+    -F "data=</tmp/mr_version_data.json;type=application/json" \
     -F "file=@${jar};type=application/java-archive")"
 
   if [[ "${code}" == "200" ]]; then
@@ -219,7 +229,7 @@ LIB_ID=""
 if [[ -z "${SKIP_HAKULIB:-}" ]]; then
   LIB_BODY="$(cat "${ROOT}/modrinth/hakulib-description.md" 2>/dev/null || echo 'Shared Fabric 26.3 library mod.')"
   LIB_PAYLOAD="$(jq -nc --arg slug "${LIB_SLUG}" --arg body "${LIB_BODY}" --argjson cats "${CATS_LIB}" \
-    '{slug:$slug, title:"HakuLib",
+    '{slug:$slug, title:"HakuLib", project_type:"mod",
       description:"Shared Fabric 26.3 library mod: universal SDL3 controller support, borderless window layout and config utilities.",
       body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
       source_url:"https://github.com/Charoghchi/splitscreen-lan",
@@ -242,7 +252,7 @@ DEPS="$( {
 } | jq -sc '.' )"
 
 MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}")" --argjson cats "${CATS_MAIN}" \
-  '{slug:$slug, title:"Splitscreen LAN",
+  '{slug:$slug, title:"Splitscreen LAN", project_type:"mod",
     description:"a simple mod that adds splitscreen to minecraft",
     body:$body, categories:$cats, client_side:"required", server_side:"unsupported", license_id:"MIT",
     source_url:"https://github.com/Charoghchi/splitscreen-lan",
