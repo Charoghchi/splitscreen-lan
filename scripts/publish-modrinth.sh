@@ -194,10 +194,14 @@ ensure_project() {
     [[ -n "${id}" ]] || die "Project creation returned no id."
   else
     say "Updating project '${slug}' (${id})"
-    jq '{body, description, categories, source_url, issues_url, client_side, server_side}' <<< "${payload}" \
-      | curl -sS -o /dev/null -X PATCH "${API}/project/${id}" \
-          -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
-          -H "Content-Type: application/json" --data-binary @-
+    jq '{body, description, categories, source_url, issues_url, client_side, server_side}' <<< "${payload}" > /tmp/mr_patch.json
+    local pcode
+    pcode="$(curl -sS -o /tmp/mr_patch_resp.json -w '%{http_code}' -X PATCH "${API}/project/${id}" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+      -H "Content-Type: application/json" --data-binary @/tmp/mr_patch.json)"
+    if [[ "${pcode}" != "204" && "${pcode}" != "200" ]]; then
+      warn "Project update failed (HTTP ${pcode}): $(head -c 300 /tmp/mr_patch_resp.json)"
+    fi
   fi
 
   if [[ -n "${id}" && -f "${ICON_FILE}" && "${CREATED_NOW:-0}" != "1" ]]; then
@@ -285,6 +289,19 @@ drop_versions_without_environment() {
 }
 
 # Projects must be created as drafts, then submitted for review after the first version exists.
+set_versions_environment() {
+  local id="$1" slug="$2" code
+  say "Setting client_only environment on all versions of ${slug}"
+  code="$(printf '{"client_side":"required","server_side":"unsupported"}' \
+    | curl -sS -o /tmp/mr_env.json -w '%{http_code}' -X PATCH "${API}/project/${id}" \
+      -H "Authorization: Bearer ${MODRINTH_TOKEN}" -H "User-Agent: ${UA}" \
+      -H "Content-Type: application/json" --data-binary @-)"
+  if [[ "${code}" != "204" && "${code}" != "200" ]]; then
+    warn "Could not set the version environment for ${slug} (HTTP ${code}): $(head -c 300 /tmp/mr_env.json)"
+  fi
+  return 0
+}
+
 submit_for_review() {
   local id="$1" name="$2" slug="$3" code
   say "Submitting ${name} for review"
@@ -374,7 +391,12 @@ report_status() {
   return 0
 }
 
-[[ -n "${LIB_ID}" ]] && submit_for_review "${LIB_ID}" "HakuLib" "${LIB_SLUG}"
+if [[ -n "${LIB_ID}" ]]; then
+  set_versions_environment "${LIB_ID}" "${LIB_SLUG}"
+  submit_for_review "${LIB_ID}" "HakuLib" "${LIB_SLUG}"
+fi
+
+set_versions_environment "${MAIN_ID}" "${MAIN_SLUG}"
 submit_for_review "${MAIN_ID}" "Splitscreen LAN" "${MAIN_SLUG}"
 
 report_status "${LIB_ID:-}" "${LIB_SLUG}"
