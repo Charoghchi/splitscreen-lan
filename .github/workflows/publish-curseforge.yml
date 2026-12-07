@@ -1,8 +1,8 @@
 name: Publish to CurseForge
 
+# Manual only, by design: the repository owner uploads releases personally, so
+# nothing is ever published automatically (a v* tag does NOT trigger this file).
 on:
-  push:
-    tags: [ "v*" ]
   workflow_dispatch:
     inputs:
       version_type:

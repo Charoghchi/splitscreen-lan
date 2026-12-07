@@ -13,7 +13,7 @@
 | `modrinth/CHANGELOG.md` | متن تغییرات هر نسخه (هم روی Modrinth، هم Release گیت‌هاب) |
 | `modrinth/icon.png` | آیکون پروژه (۵۱۲×۵۱۲) — همان آیکون داخل مود هم هست |
 | `scripts/publish-modrinth.sh` | اسکریپت انتشار خودکار (هم پروژه می‌سازد، هم نسخه آپلود می‌کند) |
-| `.github/workflows/publish-modrinth.yml` | انتشار خودکار با تگ `v*` روی GitHub Actions |
+| `.github/workflows/publish-modrinth.yml` | انتشار **دستی** از تب Actions (با تگ هیچ‌چیز آپلود نمی‌شود) |
 
 > 📦 برای انتشار روی CurseForge، راهنمای جداگانه‌ی [`curseforge/PUBLISHING.md`](../curseforge/PUBLISHING.md) را ببینید.
 
@@ -94,25 +94,25 @@ MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --from-dir dist --skip-exis
 ```
 
 > ورک‌فلو از `--skip-existing` استفاده می‌کند؛ یعنی اگر خودتان نسخه‌ای را دستی روی سایت آپلود
-> کرده باشید، زدن تگ همان نسخه را دوباره آپلود نمی‌کند و فقط نسخه‌های جدید را منتشر می‌کند.
+> کرده باشید، اجرای ورک‌فلو همان شماره را دوباره آپلود نمی‌کند و فقط نسخه‌های جدید را می‌فرستد.
 
 ## ۴) انتشار خودکار با GitHub Actions
 
-> ورک‌فلوی `Publish to Modrinth` برای هر سه نسخه (26.3 / 26.2 / 26.1.x) بیلد می‌گیرد و همه را با
-> `--from-dir` آپلود می‌کند؛ لازم نیست دستی JAR بسازید.
+> 🔒 **انتشار فقط دستی است.** این ورک‌فلو هیچ تریگر خودکاری ندارد؛ با `git push` یا زدن تگ `v*`
+> هیچ‌چیز روی Modrinth آپلود نمی‌شود. فقط وقتی خودتان از تب **Actions → Publish to Modrinth →
+> Run workflow** اجرا کنید، شروع می‌شود (و برای هر سه نسخه بیلد می‌گیرد).
 
 ۱. در مخزن: **Settings → Secrets and variables → Actions** و این Secretها را بسازید:
    - `MODRINTH_TOKEN` → همان توکن
    - `MODRINTH_PROJECT_ID` → آیدی پروژه‌ی Splitscreen LAN (از `https://modrinth.com/mod/splitscreen` بعد از ساخت)
    - `MODRINTH_HAKULIB_PROJECT_ID` → آیدی پروژه‌ی HakuLib
-۲. یک تگ بزنید:
+۲. از تب **Actions** ورک‌فلوی **Publish to Modrinth** را انتخاب و **Run workflow** را بزنید.
 
-```bash
-git tag v0.1.0-alpha.1
-git push origin v0.1.0-alpha.1
-```
-
-اگر Secret تنظیم نشده باشد، ورک‌فلو بدون خطا از انتشار رد می‌شود و بیلد دست‌نخورده می‌ماند.
+> هیچ تریگر خودکاری وجود ندارد: تگ زدن (`git tag v0.2.0a && git push origin v0.2.0a`) فقط
+> **Release گیت‌هاب** را می‌سازد و به Modrinth دست نمی‌زند. آپلود تنها با کلیک خودتان روی
+> Run workflow انجام می‌شود.
+>
+> اگر Secret تنظیم نشده باشد، ورک‌فلو بدون خطا از انتشار رد می‌شود.
 
 ## نکته‌ها
 
@@ -137,5 +137,6 @@ git push origin v0.1.0-alpha.1
 - برای نسخه‌ی جدید فقط یک مقدار را عوض کنید: `mod_version` در `gradle.properties`.
 - اسکریپت نوع نسخه (alpha / beta / release) را خودش از روی همین الگو تشخیص می‌دهد.
 - تگ GitHub با `v` شروع می‌شود، ولی `version_number` در Modrinth بدون `v` است.
+- انتشار خودکار حذف شده است: هیچ تگی چیزی آپلود نمی‌کند، فقط اجرای دستی از Actions.
 
 </div>

@@ -60,7 +60,7 @@ The compiled mod JAR will be output to `build/libs/`.
 - **Modrinth** — [`modrinth/PUBLISHING.md`](modrinth/PUBLISHING.md) · `scripts/publish-modrinth.sh`
 - **CurseForge** — [`curseforge/PUBLISHING.md`](curseforge/PUBLISHING.md) · `scripts/publish-curseforge.sh`
 
-Both are wired into GitHub Actions: pushing a `v*` tag publishes every built Minecraft version.
+Both run **manually only** (Actions → Run workflow) — nothing is ever uploaded on its own, and a `v*` tag only creates the GitHub release.
 
 
 
