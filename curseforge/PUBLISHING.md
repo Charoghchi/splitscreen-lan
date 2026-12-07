@@ -55,8 +55,17 @@
 
 ## ۱) توکن نویسنده بسازید
 
-۱. برو به `https://authors.curseforge.com/#/settings/api-tokens`.
-۲. **Create Token** را بزنید، یک نام بدهید (مثلاً `github-actions`) و توکن را کپی کنید.
+۱. برو به `https://authors.curseforge.com` → تب **API Tokens**.
+۲. در کادر **Create New Token** یک نام بدهید (مثلاً `github-actions`) و **Generate Token** را بزنید.
+۳. توکن را از کارت **My API Tokens** کپی کنید (آیکون 📋).
+
+> 🔑 **شکل توکن یک UUID است**، مثل `83f3811d-d7d3-485c-baa5-87334859aad6`.
+> این را با **Project ID** (که یک عدد ساده است) قاطی نکنید — این دو تا جای کاملاً متفاوتی
+> استفاده می‌شوند و رایج‌ترین اشتباه همین است.
+>
+> 🔒 توکن مثل رمز عبور است: **هرگز** آن را در چت، اسکرین‌شات، `gradle.properties` یا کامیت
+> نگذارید. فقط در **Settings → Secrets → `CURSEFORGE_TOKEN`** یا در متغیر محیطی لحظه‌ای.
+> اگر جایی لو رفت، از همان صفحه **Revoke** کنید و توکن تازه بسازید.
 
 > ⚠️ دو نوع کلید وجود دارد و اشتباه‌گرفتن‌شان رایج‌ترین خطای این مرحله است:
 > - ✅ **Author token** از `authors.curseforge.com` → همین برای آپلود لازم است (`X-Api-Token`).
@@ -126,7 +135,7 @@ CURSEFORGE_HAKULIB_PROJECT_ID=7654321 \
 
 | Secret | مقدار |
 |---|---|
-| `CURSEFORGE_TOKEN` | توکن نویسنده |
+| `CURSEFORGE_TOKEN` | توکن نویسنده (UUID، از تب API Tokens) |
 | `CURSEFORGE_PROJECT_ID` | آیدی عددی Splitscreen LAN |
 | `CURSEFORGE_HAKULIB_PROJECT_ID` | آیدی عددی HakuLib |
 
@@ -161,6 +170,8 @@ git push origin v0.2.0a
 |---|---|
 | `HTTP 401/403` | توکن معتبر نیست یا **Core API key** داده‌اید؛ توکن *نویسنده* از `authors.curseforge.com` لازم است. |
 | `'...' is not a numeric CurseForge project id` | UUID یا slug داده‌اید؛ باید همان عدد `Project ID` را بگذارید. |
+| `that is UUID-shaped, so it looks like the API token` | توکن را اشتباهی در جای آیدی پروژه گذاشته‌اید. |
+| `CURSEFORGE_TOKEN is all digits` | آیدی پروژه را اشتباهی در جای توکن گذاشته‌اید. |
 | `HTTP 400 ... gameVersion` | آن نسخه‌ی ماینکرفت در CurseForge ثبت نشده؛ با `--list-versions 26` اسم دقیق را ببینید. |
 | `Game dependency '...' does not exist` | slug وابستگی اشتباه است (اسکریپت خودش یک‌بار بدون وابستگی‌ها آپلود می‌کند و موفق می‌شود). |
 | `HTTP 404` روی `upload-file` | آیدی پروژه اشتباه است یا پروژه هنوز ساخته نشده. |

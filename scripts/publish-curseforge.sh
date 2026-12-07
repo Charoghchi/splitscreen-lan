@@ -106,6 +106,10 @@ if [[ "${CLEAN_TOKEN}" != "${TOKEN}" ]]; then
 fi
 say "Token: ${#TOKEN} chars, starts with '${TOKEN:0:4}'"
 [[ ${#TOKEN} -ge 20 ]] || warn "CurseForge author tokens are long strings - double-check you did not paste the Core API key instead."
+if [[ "${TOKEN}" =~ ^[0-9]+$ ]]; then
+  warn "CURSEFORGE_TOKEN is all digits - that looks like a *project id*."
+  warn "The token comes from authors.curseforge.com -> API Tokens (a UUID, e.g. 83f3811d-....); the project id is a plain number."
+fi
 
 # ---------------------------------------------------------------- game versions
 # The upload API needs numeric game-version ids, and the ids differ per game.
@@ -223,6 +227,10 @@ resolve_project_id() { # <label> <raw id> <slug> <env var> <prop name>
 
   if [[ -n "${raw}" ]]; then
     warn "${label}: '${raw}' is not a numeric CurseForge project id - ids are always numbers, never UUIDs or slugs."
+    if [[ "${raw}" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+      warn "${label}: that is UUID-shaped, so it looks like the CurseForge *API token*."
+      warn "Put the token in CURSEFORGE_TOKEN (a secret) and the number shown as Project ID in CURSEFORGE_PROJECT_ID."
+    fi
   fi
   if [[ -n "${slug}" ]]; then
     say "Looking up the numeric id of the '${slug}' slug on ${CFWIDGET}"
