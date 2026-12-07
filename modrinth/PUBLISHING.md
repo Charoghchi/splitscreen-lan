@@ -10,7 +10,7 @@
 |---|---|
 | `modrinth/description.md` | متن کامل صفحه‌ی پروژه (انگلیسی + بخش فارسی) |
 | `modrinth/hakulib-description.md` | متن صفحه‌ی پروژه‌ی کتابخانه‌ی HakuLib |
-| `modrinth/CHANGELOG.md` | تغییرات نسخه‌ی `0.1.0-alpha.1` |
+| `modrinth/CHANGELOG.md` | متن تغییرات هر نسخه (هم روی Modrinth، هم Release گیت‌هاب) |
 | `modrinth/icon.png` | آیکون پروژه (۵۱۲×۵۱۲) — همان آیکون داخل مود هم هست |
 | `scripts/publish-modrinth.sh` | اسکریپت انتشار خودکار (هم پروژه می‌سازد، هم نسخه آپلود می‌کند) |
 | `.github/workflows/publish-modrinth.yml` | انتشار خودکار با تگ `v*` روی GitHub Actions |
@@ -48,6 +48,29 @@ MODRINTH_TOKEN=mrp_توکن_شما ./scripts/publish-modrinth.sh
 
 پیش‌نیاز اجرای اسکریپت: `bash`، `curl` و `jq`.
 
+### انتشار همه‌ی نسخه‌های ماینکرفت با یک دستور
+
+برای هر نسخه‌ی ماینکرفت یک JAR جدا ساخته می‌شود (`...-0.2.0a+mc26.2.jar`). اگر همه را در یک پوشه
+بگذارید، اسکریپت برای هر کدام یک **نسخه‌ی جدا** روی Modrinth می‌سازد:
+
+```bash
+./scripts/publish-modrinth.sh --from-dir dist
+```
+
+قواعد نام‌گذاری (خودکار):
+
+| JAR | `version_number` در Modrinth | `game_versions` |
+|---|---|---|
+| `...+mc26.3.jar` | `0.2.0a` | `26.3` |
+| `...+mc26.2.jar` | `0.2.0a+mc26.2` | `26.2` |
+| `...+mc26.1.2.jar` | `0.2.0a+mc26.1.2` | `26.1`، `26.1.1`، `26.1.2` |
+
+- نسخه‌ای که با `minecraft_version` در `gradle.properties` یکی است شماره‌ی تمیز (`0.2.0a`) می‌گیرد؛
+  بقیه `+mc<نسخه>` می‌گیرند تا شماره‌ها تکراری نشوند.
+- JAR ساخته‌شده برای `26.1.2` خودکار به همه‌ی نسخه‌های `26.1.x` ثبت‌شده در Modrinth وصل می‌شود
+  (چون predicate آن `~26.1` است).
+- اگر یکی از نسخه‌ها هنوز در Modrinth ثبت نشده باشد، فقط همان یکی با هشدار رد می‌شود.
+
 ### گزینه‌ها
 
 ```bash
@@ -59,9 +82,18 @@ MODRINTH_PROJECT_ID=xxxxxxx MODRINTH_HAKULIB_PROJECT_ID=yyyyyyy MODRINTH_TOKEN=m
 
 # اگر نمی‌خواهید HakuLib آپلود شود
 MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --skip-hakulib
+
+# فقط بررسی (بدون آپلود): نشان می‌دهد کدام JAR برای کدام نسخه استفاده می‌شود
+MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --from-dir dist --check
+
+# تعیین دستی نام نسخه
+MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --version-number 0.2.0a-hotfix
 ```
 
 ## ۴) انتشار خودکار با GitHub Actions
+
+> ورک‌فلوی `Publish to Modrinth` برای هر سه نسخه (26.3 / 26.2 / 26.1.x) بیلد می‌گیرد و همه را با
+> `--from-dir` آپلود می‌کند؛ لازم نیست دستی JAR بسازید.
 
 ۱. در مخزن: **Settings → Secrets and variables → Actions** و این Secretها را بسازید:
    - `MODRINTH_TOKEN` → همان توکن
