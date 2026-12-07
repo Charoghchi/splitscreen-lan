@@ -16,11 +16,11 @@
 set -uo pipefail
 
 API="${MODRINTH_API:-https://api.modrinth.com/v2}"
-UA="Charoghchi/splitscreen-lan/0.1.0 (https://github.com/Charoghchi/splitscreen-lan)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 MOD_VERSION="$(sed -n 's/^mod_version=//p' "${ROOT}/gradle.properties")"
 HAKULIB_VERSION="$(sed -n 's/^hakulib_version=//p' "${ROOT}/gradle.properties")"
+UA="Charoghchi/splitscreen-lan/${MOD_VERSION:-0.0.0} (https://github.com/Charoghchi/splitscreen-lan)"
 MC_VERSION="$(sed -n 's/^minecraft_version=//p' "${ROOT}/gradle.properties")"
 
 # Version scheme: 0.1.0a / 0.1.0a.1 (alpha), 0.2.0b (beta), anything else = release.

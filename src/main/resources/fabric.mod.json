@@ -23,9 +23,6 @@
       "com.splitscreenlan.client.gui.ModMenuIntegration"
     ]
   },
-  "mixins": [
-    "splitscreen-lan.mixins.json"
-  ],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "${mc_predicate}",

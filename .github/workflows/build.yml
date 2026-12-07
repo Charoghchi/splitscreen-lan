@@ -97,13 +97,55 @@ jobs:
           path: dist
           merge-multiple: true
 
+      - name: Compose the release notes
+        run: |
+          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          {
+            echo "**Minecraft 26.3 / 26.2 / 26.1.x · Fabric · 2–4 players on one PC**"
+            echo
+            echo "## Which file do I need?"
+            echo
+            echo "| Your Minecraft | Splitscreen LAN | HakuLib (required) |"
+            echo "|---|---|---|"
+            for mc in $(ls dist/splitscreen-lan-*.jar | sed -n 's/.*+mc\(.*\)\.jar$/\1/p' | sort -V); do
+              main="$(basename "$(ls dist/splitscreen-lan-*+mc${mc}.jar | head -n 1)")"
+              lib="$(basename "$(ls dist/hakulib-*+mc${mc}.jar | head -n 1)")"
+              echo "| **${mc}** | \`${main}\` | \`${lib}\` |"
+            done
+            echo
+            echo "Drop the Splitscreen LAN jar **and** the HakuLib jar of the same Minecraft version into your"
+            echo "\`mods\` folder, together with Fabric API. Do not mix jars from different Minecraft versions."
+            echo
+            echo "---"
+            echo
+            echo "## What's new in ${VERSION}"
+            echo
+            awk 'f && /^---$/ {exit} f {print} /^# / && !f {f=1}' modrinth/CHANGELOG.md | sed '/./,$!d'
+            echo
+            echo "---"
+            echo
+            cat modrinth/description.md
+          } > /tmp/release_notes.md
+          wc -l /tmp/release_notes.md
+          head -n 20 /tmp/release_notes.md
+
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
           ls -lh dist
+          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          case "${VERSION}" in
+            *[0-9]a|*[0-9]a.*|*[0-9]b|*[0-9]b.*)
+              echo "::notice::${VERSION} is an alpha/beta - publishing as a pre-release."
+              EXTRA="--prerelease"
+              ;;
+            *)
+              EXTRA="--latest"
+              ;;
+          esac
           gh release create "${TAG}" dist/*.jar \
-            --title "Splitscreen LAN ${TAG}" \
-            --notes-file modrinth/CHANGELOG.md \
-            --latest
+            --title "Splitscreen LAN ${TAG#v}" \
+            --notes-file /tmp/release_notes.md \
+            ${EXTRA}

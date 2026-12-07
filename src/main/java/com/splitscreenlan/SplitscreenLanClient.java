@@ -28,7 +28,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        LOGGER.info("Initializing Splitscreen LAN for Minecraft 26.3...");
+        LOGGER.info("Initializing Splitscreen LAN (client, Fabric 26.x)...");
 
         configManager = new ConfigManager();
         SplitscreenConfig config = configManager.load();

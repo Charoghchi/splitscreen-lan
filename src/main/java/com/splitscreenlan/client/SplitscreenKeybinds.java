@@ -18,7 +18,8 @@ import com.splitscreenlan.compat.ClientGui;
 
 /**
  * Registers client keybindings for toggling splitscreen, cycling layouts, and opening settings.
- * Targets Minecraft 26.3 API (KeyMappingHelper, KeyMapping.Category, Minecraft.gui.setScreen).
+ * Targets the Minecraft 26.x API (KeyMappingHelper, KeyMapping.Category, Minecraft.gui.setScreen),
+ * verified on 26.1.x, 26.2 and 26.3.
  */
 public final class SplitscreenKeybinds {
     private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
