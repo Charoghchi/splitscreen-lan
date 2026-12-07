@@ -1,0 +1,109 @@
+name: Build
+
+on:
+  push:
+    branches: [ "main", "arena/**" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: "26.3"
+            api: "0.169.0+26.3"
+            predicate: ""
+          - mc: "26.2"
+            api: "0.161.1+26.2"
+            predicate: ""
+          - mc: "26.1.2"
+            api: "0.155.4+26.1.2"
+            predicate: "~26.1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
+
+      - name: Build for Minecraft ${{ matrix.mc }}
+        env:
+          MC: ${{ matrix.mc }}
+          API: ${{ matrix.api }}
+          PREDICATE: ${{ matrix.predicate }}
+        run: |
+          set -o pipefail
+          extra=""
+          if [ -n "${PREDICATE:-}" ]; then extra="-Pmc_predicate=${PREDICATE}"; fi
+          gradle build -Pminecraft_version="${MC}" -Pfabric_api_version="${API}" ${extra} 2>&1 | tee /tmp/build.log
+
+      - name: Collect JARs for ${{ matrix.mc }}
+        if: success()
+        run: |
+          mkdir -p out
+          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          LIBV="$(sed -n 's/^hakulib_version=//p' gradle.properties)"
+          cp "build/libs/splitscreen-lan-${VERSION}.jar" "out/splitscreen-lan-${VERSION}+mc${{ matrix.mc }}.jar"
+          cp "hakulib/build/libs/hakulib-${LIBV}.jar" "out/hakulib-${LIBV}+mc${{ matrix.mc }}.jar"
+          for f in out/*.jar; do
+            echo "::notice::$(basename "$f") -> $(unzip -p "$f" fabric.mod.json | jq -c '{version, depends}')"
+          done
+
+      - name: Upload JARs for ${{ matrix.mc }}
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: splitscreen-lan-${{ matrix.mc }}
+          path: out/*.jar
+
+      - name: Report build errors
+        if: failure()
+        run: |
+          if [ -f /tmp/build.log ]; then
+            ERRORS="$(grep -E -A3 "error:|Could not (resolve|find|determine)" /tmp/build.log | grep -E "error:|symbol:|location:|Could not" | head -n 40 | tr '\n' '|' | sed 's/%/%25/g')"
+            echo "::error title=MC ${{ matrix.mc }} build failed::${ERRORS}"
+          fi
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all built JARs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: splitscreen-lan-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -lh dist
+          gh release create "${TAG}" dist/*.jar \
+            --title "Splitscreen LAN ${TAG}" \
+            --notes-file modrinth/CHANGELOG.md \
+            --latest
