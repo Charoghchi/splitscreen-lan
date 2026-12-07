@@ -1,3 +1,49 @@
+# Splitscreen LAN 0.2.0a
+
+Second alpha. The big change is **one JAR per Minecraft version** — the same mod now runs on
+**Minecraft 26.3, 26.2 and 26.1.x**.
+
+### Multi-version support
+
+- Builds for **26.3**, **26.2** and **26.1.x** (the 26.1.2 JAR covers every 26.1.x patch).
+- HakuLib is built for the same versions, so pick the pair that matches your game.
+- Nothing changes in game: same mod, same config, same features on every version.
+
+### Fixes
+
+- **Turning splitscreen OFF really turns it off.** Before, the right-stick camera kept rotating and
+  controller input still reached the game even with the switch off. Every input path now checks the
+  switch first, so OFF means OFF — guests, Auto-LAN and input all stop.
+- **Auto-LAN actually works.** Opening a world now retries publishing it to LAN (up to 8 attempts),
+  calls the same code path the vanilla "Open to LAN" button uses, and logs every attempt under
+  `[splitscreen-lan]` in `latest.log`. If publishing fails, the mod tells you instead of launching a
+  guest window that would never connect.
+- **Guest windows wait for the LAN port.** A joining player's window only starts once the host world is
+  really reachable (up to 6 s), so no more stuck "connecting…" windows.
+
+### Changed
+
+- **FerriteCore is no longer required** and is not bundled or checked for.
+- **Controlify integration removed.** Splitscreen now always owns the controllers itself, so a second
+  player's pad can never fight the mod for input. Do not enable Controlify's controller support
+  alongside it.
+- **Splitscreen now defaults to ON** on first launch and after leaving a world.
+
+### Play
+
+- 2 to 4 players on one PC, one borderless window per player, auto-tiled and joined into the host world
+  over loopback LAN.
+- Layouts: Horizontal, Vertical, 2×2 Grid, Focus Top, Focus Left — with configurable window gap.
+- Per-player input: Keyboard & Mouse or any detected controller, with deadzone, look sensitivity,
+  invert Y and full button remapping.
+- Console-style join prompt and "please wait" banner while a guest window boots.
+
+### Requirements
+
+Minecraft 26.3 / 26.2 / 26.1.x · Fabric Loader 0.20.1+ · Java 25+ · Fabric API · HakuLib 0.1.0b
+
+---
+
 # Splitscreen LAN 0.1.0a
 
 First public alpha for **Minecraft 26.3 (Fabric)**.
@@ -23,7 +69,3 @@ First public alpha for **Minecraft 26.3 (Fabric)**.
 - Auto-LAN for singleplayer worlds, automatic reset to singleplayer on world exit or restart.
 - Mod Menu config screen (same UI as Pause Menu → Splitscreen...).
 - English and Persian (فارسی) localization.
-
-### Requirements
-
-Minecraft 26.3 · Fabric Loader 0.20.1+ · Java 25+ · Fabric API · HakuLib 0.1.0b

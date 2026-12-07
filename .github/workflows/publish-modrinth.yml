@@ -6,16 +6,48 @@ on:
   workflow_dispatch:
     inputs:
       version_type:
-        description: "alpha | beta | release"
+        description: "alpha | beta | release (empty = detected from mod_version)"
         required: false
-        default: "alpha"
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
-  publish:
+  guard:
     runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check the Modrinth token
+        id: check
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          if [ -z "${MODRINTH_TOKEN:-}" ]; then
+            echo "::notice::MODRINTH_TOKEN is not configured - skipping the Modrinth publish."
+            echo "ready=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=1" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: guard
+    if: needs.guard.outputs.ready == '1'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: "26.3"
+            api: "0.169.0+26.3"
+            predicate: ""
+          - mc: "26.2"
+            api: "0.161.1+26.2"
+            predicate: ""
+          - mc: "26.1.2"
+            api: "0.155.4+26.1.2"
+            predicate: "~26.1"
 
     steps:
       - name: Checkout repository
@@ -32,36 +64,60 @@ jobs:
         with:
           gradle-version: '9.9.3'
 
-      - name: Build mod
-        run: gradle build
-
-      - name: Verify Modrinth account and metadata
+      - name: Build for Minecraft ${{ matrix.mc }}
         env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MC: ${{ matrix.mc }}
+          API: ${{ matrix.api }}
+          PREDICATE: ${{ matrix.predicate }}
         run: |
-          if [ -z "${MODRINTH_TOKEN:-}" ]; then
-            echo "MODRINTH_TOKEN secret is not configured - skipping publish."
-            exit 0
-          fi
-          chmod +x scripts/publish-modrinth.sh
           set -o pipefail
-          scripts/publish-modrinth.sh --check 2>&1 | tee /tmp/publish.log
+          extra=""
+          if [ -n "${PREDICATE:-}" ]; then extra="-Pmc_predicate=${PREDICATE}"; fi
+          gradle build -Pminecraft_version="${MC}" -Pfabric_api_version="${API}" ${extra} 2>&1 | tee /tmp/build.log
 
-      - name: Publish to Modrinth
+      - name: Stage the JARs for publishing
+        run: |
+          mkdir -p out
+          VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
+          LIBV="$(sed -n 's/^hakulib_version=//p' gradle.properties)"
+          cp "build/libs/splitscreen-lan-${VERSION}.jar" "out/splitscreen-lan-${VERSION}+mc${{ matrix.mc }}.jar"
+          cp "hakulib/build/libs/hakulib-${LIBV}.jar" "out/hakulib-${LIBV}+mc${{ matrix.mc }}.jar"
+          ls -lh out
+
+      - name: Upload the staged JARs
+        uses: actions/upload-artifact@v4
+        with:
+          name: publish-jars-${{ matrix.mc }}
+          path: out/*.jar
+
+  publish:
+    needs: [ guard, build ]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Collect every Minecraft version
+        uses: actions/download-artifact@v4
+        with:
+          pattern: publish-jars-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish every Minecraft version to Modrinth
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           MODRINTH_PROJECT_ID: ${{ secrets.MODRINTH_PROJECT_ID }}
           MODRINTH_HAKULIB_PROJECT_ID: ${{ secrets.MODRINTH_HAKULIB_PROJECT_ID }}
           VERSION_TYPE: ${{ github.event.inputs.version_type }}
         run: |
-          if [ -z "${MODRINTH_TOKEN:-}" ]; then
-            echo "MODRINTH_TOKEN secret is not configured - skipping publish."
-            exit 0
-          fi
+          chmod +x scripts/publish-modrinth.sh
+          ls -lh dist
           extra=""
           if [ -n "${VERSION_TYPE:-}" ]; then extra="--version-type ${VERSION_TYPE}"; fi
           set -o pipefail
-          scripts/publish-modrinth.sh ${extra} 2>&1 | tee -a /tmp/publish.log
+          scripts/publish-modrinth.sh --from-dir dist ${extra} 2>&1 | tee /tmp/publish.log
 
       - name: Surface the Modrinth error in the run summary
         if: failure()

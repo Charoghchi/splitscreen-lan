@@ -15,7 +15,7 @@
 #
 set -uo pipefail
 
-API="https://api.modrinth.com/v2"
+API="${MODRINTH_API:-https://api.modrinth.com/v2}"
 UA="Charoghchi/splitscreen-lan/0.1.0 (https://github.com/Charoghchi/splitscreen-lan)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -42,6 +42,9 @@ PROP_LIB_ID="$(sed -n 's/^modrinth_hakulib_project_id=//p' "${ROOT}/gradle.prope
 PROP_LIB_SLUG="$(sed -n 's/^modrinth_hakulib_slug=//p' "${ROOT}/gradle.properties" 2>/dev/null)"
 LIB_SLUG="${MODRINTH_HAKULIB_SLUG:-${PROP_LIB_SLUG:-hakulib}}"
 CHECK_ONLY=0
+FROM_DIR=""
+VER_OVERRIDE=""
+LIB_VER_OVERRIDE=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -52,6 +55,9 @@ while [[ $# -gt 0 ]]; do
     --jar) JAR_MAIN="$2"; shift 2 ;;
     --hakulib-jar) JAR_LIB="$2"; shift 2 ;;
     --skip-hakulib) SKIP_HAKULIB=1; shift ;;
+    --from-dir) FROM_DIR="$2"; shift 2 ;;
+    --version-number) VER_OVERRIDE="$2"; shift 2 ;;
+    --lib-version-number) LIB_VER_OVERRIDE="$2"; shift 2 ;;
     --check) CHECK_ONLY=1; shift ;;
     -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -117,6 +123,19 @@ else
   fi
 fi
 
+# A jar built for 26.1.2 also runs on every 26.1.x patch, so list all of them.
+expand_game_versions() { # <minecraft version> -> JSON array of Modrinth tags
+  local mc="$1" base out
+  if [[ "${mc}" =~ ^([0-9]+\.[0-9]+)\.[0-9]+$ ]]; then
+    base="${BASH_REMATCH[1]}"
+    out="$(jq -c --arg b "${base}" \
+      '[ .[] | select(.version == $b or (.version | startswith($b + "."))) | .version ]' \
+      <<< "${TAGS}" 2>/dev/null)"
+    if [[ -n "${out}" && "${out}" != "[]" ]]; then printf '%s' "${out}"; return 0; fi
+  fi
+  printf '["%s"]' "${mc}"
+}
+
 # ---------------------------------------------------------------- categories
 WANTED_MAIN='["game-mechanics","utility","social","client-side"]'
 WANTED_LIB='["library","client-side"]'
@@ -142,15 +161,45 @@ pick_jar() {
 JAR_MAIN="${JAR_MAIN:-$(pick_jar "${ROOT}/build/libs" "splitscreen-lan-*.jar")}"
 JAR_LIB="${JAR_LIB:-$(pick_jar "${ROOT}/hakulib/build/libs" "hakulib-*.jar")}"
 
+# One upload per Minecraft version. Either a single pair (default) or every
+# "<name>-<version>+mc<minecraft>.jar" pair found in --from-dir, which is what
+# the build matrix produces for 26.3 / 26.2 / 26.1.x.
+PAIR_MC=(); PAIR_MAIN=(); PAIR_LIB=()
+if [[ -n "${FROM_DIR}" ]]; then
+  [[ -d "${FROM_DIR}" ]] || die "Directory not found: ${FROM_DIR}"
+  while read -r mc; do
+    [[ -n "${mc}" ]] || continue
+    PAIR_MC+=("${mc}")
+    PAIR_MAIN+=("$(pick_jar "${FROM_DIR}" "splitscreen-lan-*+mc${mc}.jar")")
+    PAIR_LIB+=("$(pick_jar "${FROM_DIR}" "hakulib-*+mc${mc}.jar")")
+  done < <(find "${FROM_DIR}" -maxdepth 1 -name 'splitscreen-lan-*.jar' -printf '%f\n' 2>/dev/null \
+             | sed -n 's/.*+mc\(.*\)\.jar$/\1/p' | sort -V)
+  [[ ${#PAIR_MC[@]} -gt 0 ]] \
+    || die "No '<name>-<version>+mc<minecraft>.jar' files in ${FROM_DIR}. Build with './gradlew build' or point --from-dir at the downloaded artifacts."
+  MULTI=1
+  say "Publishing ${#PAIR_MC[@]} Minecraft version(s) from ${FROM_DIR}: ${PAIR_MC[*]}"
+else
+  PAIR_MC=("${MC_VERSION}")
+  PAIR_MAIN=("${JAR_MAIN}")
+  PAIR_LIB=("${JAR_LIB}")
+fi
+
 if [[ "${CHECK_ONLY}" == "1" ]]; then
-  say "Check complete - no upload performed. Main jar: ${JAR_MAIN:-<not built>}"
+  for i in "${!PAIR_MC[@]}"; do
+    say "Check: MC ${PAIR_MC[$i]} -> main ${PAIR_MAIN[$i]:-<missing>} | lib ${PAIR_LIB[$i]:-<missing>}"
+  done
+  say "Check complete - no upload performed."
   exit 0
 fi
 
-[[ -n "${JAR_MAIN}" && -f "${JAR_MAIN}" ]] || die "Main jar not found. Run './gradlew build' first."
-if [[ -z "${SKIP_HAKULIB:-}" ]] && [[ ! -f "${JAR_LIB:-}" ]]; then
-  die "HakuLib jar not found. Run './gradlew build' first (or pass --skip-hakulib)."
-fi
+for i in "${!PAIR_MC[@]}"; do
+  [[ -n "${PAIR_MAIN[$i]:-}" && -f "${PAIR_MAIN[$i]}" ]] \
+    || die "Main jar for Minecraft ${PAIR_MC[$i]} not found (${PAIR_MAIN[$i]:-none}). Run './gradlew build' first."
+  if [[ "${SKIP_HAKULIB:-0}" == "0" ]] && [[ ! -f "${PAIR_LIB[$i]:-}" ]]; then
+    warn "No HakuLib jar for Minecraft ${PAIR_MC[$i]} - that build is published without the library."
+    PAIR_LIB[$i]=""
+  fi
+done
 
 BODY_FILE="${ROOT}/modrinth/description.md"
 CHANGELOG_FILE="${ROOT}/modrinth/CHANGELOG.md"
@@ -232,13 +281,14 @@ dep() {
 }
 
 upload_version() {
-  local pid="$1" name="$2" ver="$3" jar="$4" vtype="$5" deps="$6" data code
+  local pid="$1" name="$2" ver="$3" jar="$4" vtype="$5" deps="$6" gvs="${7:-}" slug="${8:-}" data code
+  [[ -n "${gvs}" ]] || gvs="[\"${MC_VERSION}\"]"
   data="$(jq -nc \
     --arg pid "${pid}" --arg name "${name}" --arg ver "${ver}" \
-    --arg changelog "$(cat "${CHANGELOG_FILE}")" --arg mc "${MC_VERSION}" \
+    --arg changelog "$(cat "${CHANGELOG_FILE}")" --argjson gvs "${gvs}" \
     --arg vtype "${vtype}" --argjson deps "${deps}" \
     '{project_id:$pid, name:$name, version_number:$ver, changelog:$changelog,
-      dependencies:$deps, game_versions:[$mc], version_type:$vtype, loaders:["fabric"],
+      dependencies:$deps, game_versions:$gvs, version_type:$vtype, loaders:["fabric"],
       featured:false, environment:"client_only",
       file_parts:["file"], primary_file:"file"}')"
   printf '%s' "${data}" > /tmp/mr_version_data.json
@@ -264,7 +314,7 @@ upload_version() {
   done
 
   if [[ "${code}" == "200" ]]; then
-    say "Published ${name} ${ver}: https://modrinth.com/mod/${pid}/version/${ver}"
+    say "Published ${name} ${ver}: https://modrinth.com/mod/${slug:-${pid}}/version/${ver}"
   else
     echo "Modrinth said: $(cat /tmp/mr_ver.json)" >&2
     [[ "${code}" == "401" || "${code}" == "403" ]] && die "Token lacks VERSION_CREATE / VERSION_WRITE scope."
@@ -366,25 +416,51 @@ else
   MAIN_ID="${ENSURED_ID}"
 fi
 
-if [[ -n "${LIB_ID}" && -f "${JAR_LIB:-}" ]]; then
-  drop_versions_without_environment "${LIB_ID}" "${LIB_SLUG}"
-  LIB_VER="${HAKULIB_VERSION}"
-  if grep -qx "${LIB_VER}" <<< "$(version_numbers "${LIB_ID}")"; then
-    LIB_VER="${HAKULIB_VERSION}-2"
-    warn "Version ${HAKULIB_VERSION} already exists and could not be replaced - publishing ${LIB_VER} instead."
+# Version numbers: the build that matches gradle.properties keeps the plain
+# version (0.2.0a); every other Minecraft version gets "+mc<ver>" (0.2.0a+mc26.2)
+# so the numbers stay unique on Modrinth.
+version_for() { # <base version> <minecraft version> <override>
+  local base="$1" mc="$2" override="$3" num
+  num="${override:-${base}}"
+  if [[ "${MULTI:-0}" == "1" && "${mc}" != "${MC_VERSION}" ]]; then
+    printf '%s+mc%s' "${num}" "${mc}"
+  else
+    printf '%s' "${num}"
   fi
-  upload_version "${LIB_ID}" "HakuLib" "${LIB_VER}" "${JAR_LIB}" "release" \
-    "$(dep "fabric-api" "required" | jq -sc '.')"
-fi
+}
 
+free_version_number() { # <project id> <wanted number>
+  if grep -qx "$2" <<< "$(version_numbers "$1")"; then
+    warn "Version $2 already exists on Modrinth - publishing $2-2 instead."
+    printf '%s-2' "$2"
+  else
+    printf '%s' "$2"
+  fi
+}
+
+[[ -n "${LIB_ID}" ]] && drop_versions_without_environment "${LIB_ID}" "${LIB_SLUG}"
 drop_versions_without_environment "${MAIN_ID}" "${MAIN_SLUG}"
-MAIN_VER="${MOD_VERSION}"
-if grep -qx "${MAIN_VER}" <<< "$(version_numbers "${MAIN_ID}")"; then
-  MAIN_VER="${MOD_VERSION}-2"
-  warn "Version ${MOD_VERSION} already exists and could not be replaced - publishing ${MAIN_VER} instead."
-fi
 
-upload_version "${MAIN_ID}" "Splitscreen LAN" "${MAIN_VER}" "${JAR_MAIN}" "${VERSION_TYPE}" "${DEPS}"
+LIB_DEPS="$(dep "fabric-api" "required" | jq -sc '.')"
+
+for i in "${!PAIR_MC[@]}"; do
+  mc="${PAIR_MC[$i]}"
+  if ! jq -e --arg v "${mc}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
+    warn "Modrinth does not list Minecraft ${mc} yet - skipping that build."
+    warn "Add the game version on https://modrinth.com/mod/${MAIN_SLUG}/settings, then re-run."
+    continue
+  fi
+  gvs="$(expand_game_versions "${mc}")"
+  say "Minecraft ${mc} -> game versions ${gvs}"
+
+  if [[ -n "${LIB_ID}" && -n "${PAIR_LIB[$i]:-}" ]]; then
+    libver="$(free_version_number "${LIB_ID}" "$(version_for "${HAKULIB_VERSION}" "${mc}" "${LIB_VER_OVERRIDE}")")"
+    upload_version "${LIB_ID}" "HakuLib" "${libver}" "${PAIR_LIB[$i]}" "release" "${LIB_DEPS}" "${gvs}" "${LIB_SLUG}"
+  fi
+
+  mainver="$(free_version_number "${MAIN_ID}" "$(version_for "${MOD_VERSION}" "${mc}" "${VER_OVERRIDE}")")"
+  upload_version "${MAIN_ID}" "Splitscreen LAN" "${mainver}" "${PAIR_MAIN[$i]}" "${VERSION_TYPE}" "${DEPS}" "${gvs}" "${MAIN_SLUG}"
+done
 
 report_status() {
   local id="$1" slug="$2" st req env vers left
