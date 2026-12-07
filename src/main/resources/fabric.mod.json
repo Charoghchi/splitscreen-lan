@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "splitscreen-lan",
+  "version": "${version}",
+  "name": "Splitscreen LAN",
+  "description": "a Simple Mod Designed For Splitscreening.",
+  "authors": [
+    "Charoghchi"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Charoghchi/splitscreen-lan",
+    "sources": "https://github.com/Charoghchi/splitscreen-lan",
+    "issues": "https://github.com/Charoghchi/splitscreen-lan/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/splitscreen-lan/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.splitscreenlan.SplitscreenLanClient"
+    ],
+    "modmenu": [
+      "com.splitscreenlan.client.gui.ModMenuIntegration"
+    ]
+  },
+  "mixins": [
+    "splitscreen-lan.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${mc_predicate}",
+    "java": ">=25",
+    "fabric-api": "*",
+    "hakulib": ">=${hakulib_version}",
+    "ferritecore": "*"
+  }
+}
