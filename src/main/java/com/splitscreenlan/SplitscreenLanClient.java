@@ -33,7 +33,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         configManager = new ConfigManager();
         SplitscreenConfig config = configManager.load();
         // Always start in clean Singleplayer mode on game launch
-        config.setSplitscreenEnabled(false);
+        config.setSplitscreenEnabled(true);
 
         viewportManager = new ViewportManager(config);
         inputRouter = new InputRouter(config);
@@ -44,7 +44,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
 
         // Reset back to Singleplayer whenever leaving a world
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            config.setSplitscreenEnabled(false);
+            config.setSplitscreenEnabled(true);
             sessionManager.getInProcessSessionManager().clearExtraPlayers();
         });
 

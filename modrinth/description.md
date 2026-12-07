@@ -28,8 +28,8 @@ No Mixins. No core changes. Built to keep working inside huge modpacks.
 | Minecraft | **26.3** |
 | Loader | Fabric Loader **0.20.1+** |
 | Java | **25+** |
-| Required | [Fabric API](https://modrinth.com/mod/fabric-api), [FerriteCore](https://modrinth.com/mod/ferrite-core), [HakuLib](https://modrinth.com/mod/hakulib) |
-| Optional | [Mod Menu](https://modrinth.com/mod/modmenu) (for the config button), [Controlify](https://modrinth.com/mod/controlify) |
+| Required | [Fabric API](https://modrinth.com/mod/fabric-api), [HakuLib](https://modrinth.com/mod/hakulib) |
+| Optional | [Mod Menu](https://modrinth.com/mod/modmenu) (for the config button) |
 
 ### How to play
 
@@ -66,8 +66,8 @@ Settings: **Pause Menu → Splitscreen...**, or **Mod Menu → Config**. Shortcu
 ### پیش‌نیازها
 
 - ماینکرفت **26.3**، لودر Fabric **0.20.1+** و جاوا **25+**
-- مودهای ضروری: **Fabric API**، **FerriteCore** و **HakuLib**
-- اختیاری: **Mod Menu** (برای دکمه‌ی تنظیمات) و **Controlify**
+- مودهای ضروری: **Fabric API** و **HakuLib**
+- اختیاری: **Mod Menu** (برای دکمه‌ی تنظیمات)
 
 ### نحوه‌ی استفاده
 

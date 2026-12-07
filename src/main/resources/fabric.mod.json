@@ -31,7 +31,6 @@
     "minecraft": "${mc_predicate}",
     "java": ">=25",
     "fabric-api": "*",
-    "hakulib": ">=${hakulib_version}",
-    "ferritecore": "*"
+    "hakulib": ">=${hakulib_version}"
   }
 }

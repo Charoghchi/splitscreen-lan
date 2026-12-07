@@ -93,6 +93,18 @@ public final class JoinPlayerNameScreen extends Screen {
         // Auto-publish LAN, show "Please wait" banner, and launch lightweight real player session
         com.splitscreenlan.client.ControllerJoinPromptManager.showLaunchingBanner(chosenName);
         int lanPort = SplitscreenLanClient.getSessionManager().getLanBridge().ensureLanPublished(this.minecraft);
+        lanPort = awaitPublishedPort(lanPort);
+        if (lanPort <= 0) {
+            // Never launch a guest window that cannot connect - tell the player instead.
+            com.splitscreenlan.client.ControllerJoinPromptManager.clearLaunchingBanner();
+            if (this.minecraft != null && this.minecraft.player != null) {
+                this.minecraft.player.sendOverlayMessage(
+                        Component.literal("Auto-LAN failed - open your world to LAN (Esc > Open to LAN) and try again")
+                );
+            }
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] guest window not launched: world is not published to LAN");
+            return;
+        }
         SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
 
         if (this.minecraft != null) {
@@ -103,6 +115,33 @@ public final class JoinPlayerNameScreen extends Screen {
             }
             ClientGui.setScreen(this.minecraft, this.parent);
         }
+    }
+
+
+    /**
+     * Waits (briefly) until the integrated server is really listening, so the guest window
+     * does not try to connect to a port that was never opened.
+     */
+    private int awaitPublishedPort(int fallbackPort) {
+        if (this.minecraft == null) {
+            return fallbackPort;
+        }
+        var server = this.minecraft.getSingleplayerServer();
+        if (server == null) {
+            return fallbackPort;
+        }
+        for (int i = 0; i < 60; i++) {
+            if (server.isPublished() && server.getPort() > 0) {
+                return server.getPort();
+            }
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return server.isPublished() && server.getPort() > 0 ? server.getPort() : -1;
     }
 
     @Override

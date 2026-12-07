@@ -348,10 +348,8 @@ fi
 # ---------------------------------------------------------------- main project
 DEPS="$( {
   dep "fabric-api" "required"
-  dep "ferrite-core" "required"
   [[ -n "${LIB_ID}" ]] && jq -nc --arg id "${LIB_ID}" '{project_id:$id, dependency_type:"required"}'
   dep "modmenu" "optional"
-  dep "controlify" "optional"
 } | jq -sc '.' )"
 
 MAIN_PAYLOAD="$(jq -nc --arg slug "${MAIN_SLUG}" --arg body "$(cat "${BODY_FILE}")" --argjson cats "${CATS_MAIN}" \

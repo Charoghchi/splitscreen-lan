@@ -12,7 +12,7 @@ public final class SplitscreenConfig {
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 4;
 
-    private boolean splitscreenEnabled = false;
+    private boolean splitscreenEnabled = true;
     private int playerCount = 2;
     private LayoutMode layoutMode = LayoutMode.HORIZONTAL;
     private boolean aspectRatioCorrection = true;

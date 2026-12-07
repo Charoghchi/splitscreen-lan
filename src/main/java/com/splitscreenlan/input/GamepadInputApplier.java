@@ -50,11 +50,11 @@ public final class GamepadInputApplier {
         if (client == null || client.player == null || ClientGui.screen(client) != null) {
             return;
         }
-
-        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
-        if (slot == 0 && FabricLoader.getInstance().isModLoaded("controlify")) {
+        if (!SplitscreenLanClient.getConfig().isSplitscreenEnabled()) {
             return;
         }
+
+        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
         PlayerInputProfile profile = SplitscreenLanClient.getConfig().getProfile(slot);
         if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
             return;
@@ -70,19 +70,16 @@ public final class GamepadInputApplier {
 
     public static void applyToActiveSlot(Minecraft client, InputRouter inputRouter) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
-        if (config.isSplitscreenEnabled()) {
-            if (client.options.pauseOnLostFocus) {
-                client.options.pauseOnLostFocus = false;
-            }
-            // Prevent unfocused splitscreen window from dropping FPS (lagging)
-            disableUnfocusedFpsThrottle(client);
-        }
-
-        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
-        // If Controlify is installed, yield P1's controller to Controlify to avoid double input
-        if (slot == 0 && FabricLoader.getInstance().isModLoaded("controlify")) {
+        if (!config.isSplitscreenEnabled()) {
             return;
         }
+        if (client.options.pauseOnLostFocus) {
+            client.options.pauseOnLostFocus = false;
+        }
+        // Prevent unfocused splitscreen window from dropping FPS (lagging)
+        disableUnfocusedFpsThrottle(client);
+
+        int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
         PlayerInputProfile profile = config.getProfile(slot);
         if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
             return;

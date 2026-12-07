@@ -42,7 +42,7 @@ MODRINTH_TOKEN=mrp_توکن_شما ./scripts/publish-modrinth.sh
 - پروژه‌ی **HakuLib** و **Splitscreen LAN** را می‌سازد (اگر از قبل وجود داشته باشند، به‌روزرسانی می‌کند).
 - متن توضیحات، آیکون و لینک‌های سورس را تنظیم می‌کند.
 - JAR کتابخانه را روی پروژه‌ی HakuLib و JAR اصلی را روی پروژه‌ی Splitscreen LAN آپلود می‌کند.
-- وابستگی‌ها را وصل می‌کند: `fabric-api` و `ferrite-core` (اجباری)، `hakulib` (اجباری)، `modmenu` و `controlify` (اختیاری).
+- وابستگی‌ها را وصل می‌کند: `fabric-api` (اجباری)، `hakulib` (اجباری)، `modmenu` (اختیاری).
 
 پیش‌نیاز اجرای اسکریپت: `bash`، `curl` و `jq`.
 

@@ -26,4 +26,4 @@ First public alpha for **Minecraft 26.3 (Fabric)**.
 
 ### Requirements
 
-Minecraft 26.3 · Fabric Loader 0.20.1+ · Java 25+ · Fabric API 0.165.2+26.3 · FerriteCore · HakuLib 0.1.0
+Minecraft 26.3 · Fabric Loader 0.20.1+ · Java 25+ · Fabric API · HakuLib 0.1.0b
