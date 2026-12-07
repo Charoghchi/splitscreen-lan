@@ -13,7 +13,7 @@ dependency of [Splitscreen LAN](https://modrinth.com/mod/splitscreen) and any ot
 
 ### Requirements
 
-Minecraft **26.3** · Fabric Loader **0.20.1+** · Java **25+** · Fabric API
+Minecraft **26.3**, **26.2** or **26.1.x** · Fabric Loader **0.20.1+** · Java **25+** · Fabric API
 
 ### License
 
