@@ -117,7 +117,7 @@ jobs:
           extra=""
           if [ -n "${VERSION_TYPE:-}" ]; then extra="--version-type ${VERSION_TYPE}"; fi
           set -o pipefail
-          scripts/publish-modrinth.sh --from-dir dist ${extra} 2>&1 | tee /tmp/publish.log
+          scripts/publish-modrinth.sh --from-dir dist --skip-existing ${extra} 2>&1 | tee /tmp/publish.log
 
       - name: Surface the Modrinth error in the run summary
         if: failure()

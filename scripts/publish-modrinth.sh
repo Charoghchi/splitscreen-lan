@@ -42,6 +42,7 @@ PROP_LIB_ID="$(sed -n 's/^modrinth_hakulib_project_id=//p' "${ROOT}/gradle.prope
 PROP_LIB_SLUG="$(sed -n 's/^modrinth_hakulib_slug=//p' "${ROOT}/gradle.properties" 2>/dev/null)"
 LIB_SLUG="${MODRINTH_HAKULIB_SLUG:-${PROP_LIB_SLUG:-hakulib}}"
 CHECK_ONLY=0
+SKIP_EXISTING=0
 FROM_DIR=""
 VER_OVERRIDE=""
 LIB_VER_OVERRIDE=""
@@ -59,6 +60,7 @@ while [[ $# -gt 0 ]]; do
     --version-number) VER_OVERRIDE="$2"; shift 2 ;;
     --lib-version-number) LIB_VER_OVERRIDE="$2"; shift 2 ;;
     --check) CHECK_ONLY=1; shift ;;
+    --skip-existing) SKIP_EXISTING=1; shift ;;
     -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
@@ -429,8 +431,14 @@ version_for() { # <base version> <minecraft version> <override>
   fi
 }
 
+# Returns the version number to use. An existing number is skipped when
+# --skip-existing is set (tag runs), otherwise published as "<number>-2".
 free_version_number() { # <project id> <wanted number>
   if grep -qx "$2" <<< "$(version_numbers "$1")"; then
+    if [[ "${SKIP_EXISTING}" == "1" ]]; then
+      printf ''
+      return 0
+    fi
     warn "Version $2 already exists on Modrinth - publishing $2-2 instead."
     printf '%s-2' "$2"
   else
@@ -455,11 +463,19 @@ for i in "${!PAIR_MC[@]}"; do
 
   if [[ -n "${LIB_ID}" && -n "${PAIR_LIB[$i]:-}" ]]; then
     libver="$(free_version_number "${LIB_ID}" "$(version_for "${HAKULIB_VERSION}" "${mc}" "${LIB_VER_OVERRIDE}")")"
-    upload_version "${LIB_ID}" "HakuLib" "${libver}" "${PAIR_LIB[$i]}" "release" "${LIB_DEPS}" "${gvs}" "${LIB_SLUG}"
+    if [[ -z "${libver}" ]]; then
+      notice "HakuLib ${HAKULIB_VERSION} for Minecraft ${mc} already exists on Modrinth - skipped."
+    else
+      upload_version "${LIB_ID}" "HakuLib" "${libver}" "${PAIR_LIB[$i]}" "release" "${LIB_DEPS}" "${gvs}" "${LIB_SLUG}"
+    fi
   fi
 
   mainver="$(free_version_number "${MAIN_ID}" "$(version_for "${MOD_VERSION}" "${mc}" "${VER_OVERRIDE}")")"
-  upload_version "${MAIN_ID}" "Splitscreen LAN" "${mainver}" "${PAIR_MAIN[$i]}" "${VERSION_TYPE}" "${DEPS}" "${gvs}" "${MAIN_SLUG}"
+  if [[ -z "${mainver}" ]]; then
+    notice "Splitscreen LAN ${MOD_VERSION} for Minecraft ${mc} already exists on Modrinth - skipped."
+  else
+    upload_version "${MAIN_ID}" "Splitscreen LAN" "${mainver}" "${PAIR_MAIN[$i]}" "${VERSION_TYPE}" "${DEPS}" "${gvs}" "${MAIN_SLUG}"
+  fi
 done
 
 report_status() {

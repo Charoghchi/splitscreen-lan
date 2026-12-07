@@ -88,7 +88,13 @@ MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --from-dir dist --check
 
 # تعیین دستی نام نسخه
 MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --version-number 0.2.0a-hotfix
+
+# اگر نسخه‌ای با همان شماره از قبل روی سایت هست، رد شود (تکرار آپلود نشود)
+MODRINTH_TOKEN=mrp_xxx ./scripts/publish-modrinth.sh --from-dir dist --skip-existing
 ```
+
+> ورک‌فلو از `--skip-existing` استفاده می‌کند؛ یعنی اگر خودتان نسخه‌ای را دستی روی سایت آپلود
+> کرده باشید، زدن تگ همان نسخه را دوباره آپلود نمی‌کند و فقط نسخه‌های جدید را منتشر می‌کند.
 
 ## ۴) انتشار خودکار با GitHub Actions
 
