@@ -202,10 +202,59 @@ say "Splitscreen LAN ${MOD_VERSION} (${VERSION_TYPE}) | HakuLib ${HAKULIB_VERSIO
 say "Main jar:    ${JAR_MAIN:-<not built>}"
 say "HakuLib jar: ${JAR_LIB:-<not built>}"
 
+# ---------------------------------------------------------------- project ids
+# The upload endpoint takes the *numeric* project id in the URL. Slugs, UUIDs and
+# anything else are rejected, so a value that is not a number is resolved through
+# the project slug first and only then complained about.
+CFWIDGET="${CFWIDGET_ENDPOINT:-https://api.cfwidget.com}"
+
+lookup_project_id_by_slug() { # <slug> -> numeric id or empty
+  local slug="$1" body
+  [[ -n "${slug}" ]] || return 0
+  body="$(curl -sS -m 25 -H "User-Agent: ${UA}" "${CFWIDGET}/minecraft/mc-mods/${slug}" 2>/dev/null)"
+  jq -r 'if type == "object" then (.id // empty | tostring) else empty end' <<< "${body}" 2>/dev/null | head -n 1
+}
+
+# Sets RESOLVED_ID (runs in the main shell so that die() really stops the script).
+resolve_project_id() { # <label> <raw id> <slug> <env var> <prop name>
+  local label="$1" raw="$2" slug="$3" envvar="$4" propname="$5" looked=""
+  RESOLVED_ID=""
+  if [[ "${raw}" =~ ^[0-9]+$ ]]; then RESOLVED_ID="${raw}"; return 0; fi
+
+  if [[ -n "${raw}" ]]; then
+    warn "${label}: '${raw}' is not a numeric CurseForge project id - ids are always numbers, never UUIDs or slugs."
+  fi
+  if [[ -n "${slug}" ]]; then
+    say "Looking up the numeric id of the '${slug}' slug on ${CFWIDGET}"
+    looked="$(lookup_project_id_by_slug "${slug}")"
+  fi
+  if [[ "${looked}" =~ ^[0-9]+$ ]]; then
+    notice "${label}: slug '${slug}' resolved to project id ${looked}"
+    RESOLVED_ID="${looked}"
+    return 0
+  fi
+
+  if [[ "${CHECK_ONLY}" == "1" ]]; then
+    warn "${label}: no usable project id ($([ -n "${raw}" ] && echo "got '${raw}'" || echo "unset"), slug '${slug:-unset}')."
+    return 0
+  fi
+  die "${label}: no numeric CurseForge project id.
+  Where to find it: open the project in https://authors.curseforge.com and copy the number next to
+  "Project ID" (the same number sits in the right-hand info box of the public project page).
+  Then set the ${envvar} secret or ${propname} in gradle.properties.
+  If you also have the slug right, set ${propname%_project_id}_slug / the slug option and this script
+  will resolve the number for you - CurseForge has no API to create or look up projects otherwise."
+}
+
+resolve_project_id "Splitscreen LAN" "${MAIN_ID}" "${MAIN_SLUG}" "CURSEFORGE_PROJECT_ID" "curseforge_project_id"
+MAIN_ID="${RESOLVED_ID}"
+if [[ "${SKIP_HAKULIB}" == "0" ]]; then
+  resolve_project_id "HakuLib" "${LIB_ID}" "${LIB_SLUG}" "CURSEFORGE_HAKULIB_PROJECT_ID" "curseforge_hakulib_project_id"
+  LIB_ID="${RESOLVED_ID}"
+fi
+
 if [[ "${CHECK_ONLY}" == "1" ]]; then
   say "Check complete - nothing uploaded."
-  [[ -n "${MAIN_ID}" ]] || warn "No project id set for Splitscreen LAN (curseforge_project_id / CURSEFORGE_PROJECT_ID)."
-  [[ -n "${LIB_ID}" ]] || warn "No project id set for HakuLib (curseforge_hakulib_project_id / CURSEFORGE_HAKULIB_PROJECT_ID)."
   exit 0
 fi
 
@@ -214,12 +263,9 @@ if [[ "${SKIP_HAKULIB}" == "0" && ! -f "${JAR_LIB:-}" ]]; then
   die "HakuLib jar not found - run 'gradle build' first (or pass --hakulib-jar <path> / --skip-hakulib)."
 fi
 
-[[ -n "${MAIN_ID}" ]] || die "No CurseForge project id for Splitscreen LAN.
-  Create the project once at https://authors.curseforge.com (CurseForge has no API for creating projects),
-  copy its numeric id from the project sidebar and pass it as CURSEFORGE_PROJECT_ID or curseforge_project_id."
-if [[ "${SKIP_HAKULIB}" == "0" && -z "${LIB_ID}" ]]; then
-  die "No CurseForge project id for HakuLib.
-  Create the HakuLib project, then set CURSEFORGE_HAKULIB_PROJECT_ID or curseforge_hakulib_project_id."
+[[ -n "${MAIN_ID}" ]] || die "Splitscreen LAN: no numeric CurseForge project id (see the message above)."
+if [[ "${SKIP_HAKULIB}" == "0" ]] && [[ -z "${LIB_ID}" ]]; then
+  die "HakuLib: no numeric CurseForge project id (see the message above)."
 fi
 
 # ---------------------------------------------------------------- changelog

@@ -66,14 +66,23 @@
 
 ## ۲) آیدی عددی پروژه‌ها را پیدا کنید
 
-آیدی **عددی** لازم است (نه slug). دو راه:
+> ⚠️ **آیدی پروژه‌ی CurseForge همیشه یک عدد است** — نه slug، نه UUID.
+> (آیدی Modrinth رشته‌ی ۸ کاراکتری است، UUID هم اصلاً در CurseForge وجود ندارد؛
+> اگر چنین چیزی گذاشته شود، آپلود با خطای ۴۰۴ رد می‌شود.)
 
-- در پنل نویسنده پروژه را باز کنید؛ در سایدبار صفحه‌ی پروژه، جلوی **Project ID** عددی نوشته شده.
-- یا slug را به عدد تبدیل کنید:
+آیدی عددی (`Project ID`) را از این‌جا بردارید: پنل نویسنده → پروژه → در سایدبار صفحه،
+جلوی **Project ID** یک عدد است. همان عدد در کادر اطلاعات سمت راست صفحه‌ی عمومی پروژه هم هست.
+
+اگر مقدار غیرعددی بگذارید، اسکریپت **خودش** سعی می‌کند slug را به عدد تبدیل کند
+(از طریق `api.cfwidget.com`) و در لاگ می‌نویسد چه عددی پیدا کرد:
 
 ```bash
-curl -s "https://api.curse.tools/v1/cf/mods/search?gameId=432&slug=splitscreen-lan" | jq '.data[0].id'
+# اگر آیدی ندارید ولی slug پروژه را می‌دانید (curseforge_slug در gradle.properties)
+./scripts/publish-curseforge.sh --check
+# [i] Splitscreen LAN: slug 'splitscreen-lan' resolved to project id 1234567
 ```
+
+اگر slug هم درست نباشد، اسکریپت با پیام دقیق می‌گوید کجا عدد را پیدا کنید.
 
 ## ۳) انتشار (یک دستور)
 
@@ -143,6 +152,19 @@ git push origin v0.2.0a
 
 اجرای دستی: **Actions → Publish to CurseForge → Run workflow** (فیلد `version_type` اختیاری است؛
 اگر خالی بگذارید نوع نسخه از روی `mod_version` تشخیص داده می‌شود).
+
+---
+
+## عیب‌یابی خطاهای رایج
+
+| خطا | معنی و راه‌حل |
+|---|---|
+| `HTTP 401/403` | توکن معتبر نیست یا **Core API key** داده‌اید؛ توکن *نویسنده* از `authors.curseforge.com` لازم است. |
+| `'...' is not a numeric CurseForge project id` | UUID یا slug داده‌اید؛ باید همان عدد `Project ID` را بگذارید. |
+| `HTTP 400 ... gameVersion` | آن نسخه‌ی ماینکرفت در CurseForge ثبت نشده؛ با `--list-versions 26` اسم دقیق را ببینید. |
+| `Game dependency '...' does not exist` | slug وابستگی اشتباه است (اسکریپت خودش یک‌بار بدون وابستگی‌ها آپلود می‌کند و موفق می‌شود). |
+| `HTTP 404` روی `upload-file` | آیدی پروژه اشتباه است یا پروژه هنوز ساخته نشده. |
+| `HTTP 413` | حجم فایل بیشتر از حد مجاز CurseForge است. |
 
 ---
 
