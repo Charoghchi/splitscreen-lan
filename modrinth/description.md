@@ -3,7 +3,7 @@
 <p align="center"><b>a Simple Mod Designed For Splitscreening.</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-26.3-3fb950?style=flat-square" alt="Minecraft 26.3">
+  <img src="https://img.shields.io/badge/Minecraft-26.3%20%7C%2026.2%20%7C%2026.1.x-3fb950?style=flat-square" alt="Minecraft 26.3 / 26.2 / 26.1.x">
   <img src="https://img.shields.io/badge/Loader-Fabric-dbad4b?style=flat-square" alt="Fabric">
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="MIT">
 </p>
@@ -25,10 +25,11 @@ No Mixins. No core changes. Built to keep working inside huge modpacks.
 
 | | |
 |---|---|
-| Minecraft | **26.3** |
+| Minecraft | **26.3**, **26.2**, **26.1.x** |
 | Loader | Fabric Loader **0.20.1+** |
 | Java | **25+** |
 | Required | [Fabric API](https://modrinth.com/mod/fabric-api), [HakuLib](https://modrinth.com/mod/hakulib) |
+| Also on | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/splitscreen-lan) |
 | Optional | [Mod Menu](https://modrinth.com/mod/modmenu) (for the config button) |
 
 ### How to play
@@ -42,7 +43,7 @@ Settings: **Pause Menu → Splitscreen...**, or **Mod Menu → Config**. Shortcu
 
 ### Notes
 
-- Splitscreen resets to off whenever you leave a world or restart the game — no stuck states.
+- Splitscreen resets to its default (on) whenever you leave a world or restart the game — no stuck states.
 - Config lives in `config/splitscreen-lan.json`.
 - Windows are locked together (always-on-top, non-resizable, 0 px gap by default) so the tiled view never drifts apart.
 
@@ -65,7 +66,7 @@ Settings: **Pause Menu → Splitscreen...**, or **Mod Menu → Config**. Shortcu
 
 ### پیش‌نیازها
 
-- ماینکرفت **26.3**، لودر Fabric **0.20.1+** و جاوا **25+**
+- ماینکرفت **26.3 / 26.2 / 26.1.x**، لودر Fabric **0.20.1+** و جاوا **25+**
 - مودهای ضروری: **Fabric API** و **HakuLib**
 - اختیاری: **Mod Menu** (برای دکمه‌ی تنظیمات)
 

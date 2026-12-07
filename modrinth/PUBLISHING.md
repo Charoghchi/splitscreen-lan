@@ -15,6 +15,8 @@
 | `scripts/publish-modrinth.sh` | اسکریپت انتشار خودکار (هم پروژه می‌سازد، هم نسخه آپلود می‌کند) |
 | `.github/workflows/publish-modrinth.yml` | انتشار خودکار با تگ `v*` روی GitHub Actions |
 
+> 📦 برای انتشار روی CurseForge، راهنمای جداگانه‌ی [`curseforge/PUBLISHING.md`](../curseforge/PUBLISHING.md) را ببینید.
+
 ## ۱) ساخت توکن Modrinth
 
 ۱. وارد `https://modrinth.com/settings/pats` شوید.

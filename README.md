@@ -2,12 +2,13 @@
 
 # Splitscreen LAN
 
-A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 26.3 (Fabric)** supporting **2 to 4 players** with independent per-player input configuration, universal controller support, toggleable layouts, aspect-ratio correction, and per-viewport HUDs.
+A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 26.3 / 26.2 / 26.1.x (Fabric)** supporting **2 to 4 players** with independent per-player input configuration, universal controller support, toggleable layouts, aspect-ratio correction, and per-viewport HUDs.
 
-> **Status:** Active development (`0.1.0a`)
+> **Status:** Active development (`0.2.0a`) — Minecraft **26.3**, **26.2**, **26.1.x**
 
 <p>
   <a href="https://modrinth.com/mod/splitscreen"><img src="https://img.shields.io/badge/Download-Modrinth-1bd96a?style=for-the-badge&logo=modrinth&logoColor=white" alt="Download on Modrinth"></a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/splitscreen-lan"><img src="https://img.shields.io/badge/Download-CurseForge-F16436?style=for-the-badge&logo=curseforge&logoColor=white" alt="Download on CurseForge"></a>
 </p>
 
 ---
@@ -28,9 +29,9 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 
 ## Requirements
 
-- **Minecraft:** `26.3`
+- **Minecraft:** `26.3`, `26.2` or `26.1.x`
 - **Mod Loader:** Fabric Loader `0.20.1` or newer
-- **Dependency:** Fabric API (`0.165.2+26.3` or newer) & **HakuLib** (`0.1.0` or newer)
+- **Dependency:** Fabric API (matching your Minecraft version) & **HakuLib** (`0.1.0b` or newer)
 - **Java:** Java `25` or newer
 
 ---
@@ -54,6 +55,13 @@ gradle build
 
 The compiled mod JAR will be output to `build/libs/`.
 
+### Publishing
+
+- **Modrinth** — [`modrinth/PUBLISHING.md`](modrinth/PUBLISHING.md) · `scripts/publish-modrinth.sh`
+- **CurseForge** — [`curseforge/PUBLISHING.md`](curseforge/PUBLISHING.md) · `scripts/publish-curseforge.sh`
+
+Both are wired into GitHub Actions: pushing a `v*` tag publishes every built Minecraft version.
+
 
 
 ## License
@@ -68,9 +76,11 @@ Licensed under the [MIT License](LICENSE).
 
 # Splitscreen LAN (اسپلیت‌اسکرین لن)
 
-یک مود سبک و بدون تداخل برای **بازی چندنفره به صورت تقسیم صفحه (Splitscreen)** در **Minecraft 26.3 (Fabric)** با پشتیبانی از **۲ تا ۴ بازیکن**، تنظیم مستقل ورودی برای هر بازیکن، پشتیبانی از تمام مدل‌های دسته‌های بازی، چیدمان‌های قابل تغییر و HUD اختصاصی.
+یک مود سبک و بدون تداخل برای **بازی چندنفره به صورت تقسیم صفحه (Splitscreen)** در **Minecraft 26.3 / 26.2 / 26.1.x (Fabric)** با پشتیبانی از **۲ تا ۴ بازیکن**، تنظیم مستقل ورودی برای هر بازیکن، پشتیبانی از تمام مدل‌های دسته‌های بازی، چیدمان‌های قابل تغییر و HUD اختصاصی.
 
-> **وضعیت:** در حال توسعه (`0.1.0a`)
+> **وضعیت:** در حال توسعه (`0.2.0a`) — ماینکرفت **26.3**، **26.2** و **26.1.x**
+
+**دانلود:** [Modrinth](https://modrinth.com/mod/splitscreen) · [CurseForge](https://www.curseforge.com/minecraft/mc-mods/splitscreen-lan) · [GitHub Releases](https://github.com/Charoghchi/splitscreen-lan/releases)
 
 ---
 
@@ -91,9 +101,9 @@ Licensed under the [MIT License](LICENSE).
 
 ## پیش‌نیازها
 
-- **ماینکرفت:** `26.3`
+- **ماینکرفت:** `26.3`، `26.2` یا `26.1.x`
 - **ماد لودر:** Fabric Loader نسخه `0.20.1` یا جدیدتر
-- **وابستگی‌ها:** **Fabric API** (`0.165.2+26.3` یا جدیدتر) و **HakuLib** (`0.1.0` یا جدیدتر)
+- **وابستگی‌ها:** **Fabric API** (هم‌نسخه با ماینکرفت شما) و **HakuLib** (`0.1.0b` یا جدیدتر)
 - **جاوا:** Java `25` یا جدیدتر
 
 ---
