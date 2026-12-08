@@ -48,13 +48,14 @@ jobs:
           API: ${{ matrix.api }}
         run: |
           set -o pipefail
-          gradle build -Pminecraft_version="${MC}" -Pfabric_api_version="${API}" 2>&1 | tee /tmp/build.log
+          gradle build -Pminecraft_version="${MC}" -Pfabric_api_version="${API}" \
+            -Porg.gradle.java.compile.options.compilerArgs=-Xdiags:verbose 2>&1 | tee /tmp/build.log
 
       - name: Report build errors
         if: failure()
         run: |
           if [ -f /tmp/build.log ]; then
-            ERRORS="$(grep -E -A3 "error:|Could not (resolve|find|determine)" /tmp/build.log | grep -E "error:|symbol:|location:|Could not" | head -n 40 | tr '\n' '|' | sed 's/%/%25/g')"
+            ERRORS="$(grep -E -A6 "error:|Could not (resolve|find|determine)" /tmp/build.log | grep -E "error:|symbol:|location:|required:|found:|reason:|Could not" | head -n 60 | tr '\n' '|' | sed 's/%/%25/g')"
             echo "::error title=MC ${{ matrix.mc }} build failed::${ERRORS}"
           fi
 
