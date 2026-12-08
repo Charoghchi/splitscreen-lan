@@ -6,7 +6,6 @@ import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.compat.ClientGui;
 import com.splitscreenlan.compat.ScreenMouseBridge;
-import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -72,6 +71,7 @@ public final class GuiCursorController {
     private static boolean hintShown;
     private static boolean hardwarePointerHidden;
     private static boolean physicalMouseSeen;
+    private static Screen lastGateScreen;
     private static int lastRealMouseX = Integer.MIN_VALUE;
     private static int lastRealMouseY = Integer.MIN_VALUE;
 
@@ -140,7 +140,15 @@ public final class GuiCursorController {
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
         PlayerInputProfile profile = config.getProfile(slot);
-        if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL || profile.getSdlDeviceIndex() < 0) {
+        // Any player who has a controller bound gets the virtual cursor - even a mixed
+        // "keyboard & mouse + controller" setup, so the pad can always drive menus.
+        if (profile.getSdlDeviceIndex() < 0) {
+            if (lastGateScreen != screen) {
+                lastGateScreen = screen;
+                SplitscreenLanClient.LOGGER.info(
+                        "Virtual cursor off: slot {} has no controller bound (device index {}), input type {}",
+                        slot, profile.getSdlDeviceIndex(), profile.getDeviceType());
+            }
             endSession();
             return;
         }
@@ -263,6 +271,8 @@ public final class GuiCursorController {
         lastRealMouseY = Integer.MIN_VALUE;
         cursorX = ScreenMouseBridge.width(screen) / 2.0D;
         cursorY = ScreenMouseBridge.height(screen) / 2.0D;
+
+        SplitscreenLanClient.LOGGER.debug("Virtual cursor active on {}", screen.getClass().getSimpleName());
 
         // One-time console hint so nobody has to guess the menu buttons
         if (!hintShown && !suppressed && client != null && client.player != null) {
