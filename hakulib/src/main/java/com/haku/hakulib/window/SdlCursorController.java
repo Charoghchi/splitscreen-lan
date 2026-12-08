@@ -18,6 +18,7 @@ public final class SdlCursorController {
     private Method mShowCursorInt;
 
     private boolean initialized = false;
+    private boolean failureLogged = false;
     private boolean available = false;
     private boolean hidden = false;
 
@@ -38,7 +39,7 @@ public final class SdlCursorController {
                     mShowCursorInt = sdl.getMethod("SDL_ShowCursor", int.class);
                 }
                 available = true;
-                HakuLib.LOGGER.debug("SDL cursor control available via {}", className);
+                HakuLib.LOGGER.info("HakuLib cursor control ready via {}", className);
                 return;
             } catch (Throwable ignored) {
                 // try the next class
@@ -46,7 +47,7 @@ public final class SdlCursorController {
         }
 
         available = false;
-        HakuLib.LOGGER.debug("SDL cursor control unavailable (pointer stays visible)");
+        HakuLib.LOGGER.warn("SDL cursor control unavailable in this game build (system pointer stays visible)");
     }
 
     /**
@@ -56,7 +57,7 @@ public final class SdlCursorController {
         if (!initialized) {
             initialize();
         }
-        if (!available || hidden == !visible) {
+        if (!available) {
             return;
         }
         try {
@@ -66,16 +67,28 @@ public final class SdlCursorController {
                 } else {
                     mHideCursor.invoke(null);
                 }
+                hidden = !visible;
             } else if (mShowCursorInt != null) {
                 mShowCursorInt.invoke(null, visible ? 1 : 0);
+                hidden = !visible;
             }
-            hidden = !visible;
         } catch (Throwable t) {
-            HakuLib.LOGGER.debug("SDL cursor toggle failed: {}", t.getClass().getSimpleName());
+            if (!failureLogged) {
+                failureLogged = true;
+                HakuLib.LOGGER.warn("SDL cursor toggle failed: {}", t.toString());
+            }
         }
     }
 
     public boolean isCursorHidden() {
         return hidden;
+    }
+
+    /** True when SDL reports a usable cursor API in this game build. */
+    public boolean isAvailable() {
+        if (!initialized) {
+            initialize();
+        }
+        return available;
     }
 }

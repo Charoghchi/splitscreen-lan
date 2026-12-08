@@ -5,6 +5,8 @@ import net.minecraft.client.gui.screens.Screen;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Version-safe bridge that feeds artificial mouse events into any vanilla/modded {@link Screen}.
@@ -18,6 +20,7 @@ public final class ScreenMouseBridge {
     private static final String SLOT_CLASS = "net.minecraft.world.inventory.Slot";
     private static final String CLICK_TYPE_CLASS = "net.minecraft.world.inventory.ClickType";
 
+    private static final Set<String> LOGGED = ConcurrentHashMap.newKeySet();
     private static boolean resolved = false;
     private static boolean usable = false;
 
@@ -117,22 +120,22 @@ public final class ScreenMouseBridge {
 
     public static void move(Screen screen, double x, double y) {
         resolve();
-        invoke(mMouseMoved, screen, x, y);
+        invoke(mMouseMoved, "mouseMoved", screen, x, y);
     }
 
     public static void click(Screen screen, double x, double y, int button) {
         resolve();
-        invoke(mMouseClicked, screen, x, y, button);
+        invoke(mMouseClicked, "mouseClicked", screen, x, y, button);
     }
 
     public static void release(Screen screen, double x, double y, int button) {
         resolve();
-        invoke(mMouseReleased, screen, x, y, button);
+        invoke(mMouseReleased, "mouseReleased", screen, x, y, button);
     }
 
     public static void drag(Screen screen, double x, double y, int button, double dragX, double dragY) {
         resolve();
-        invoke(mMouseDragged, screen, x, y, button, dragX, dragY);
+        invoke(mMouseDragged, "mouseDragged", screen, x, y, button, dragX, dragY);
     }
 
     /**
@@ -144,9 +147,9 @@ public final class ScreenMouseBridge {
             return;
         }
         if (mMouseScrolled.getParameterCount() == 4) {
-            invoke(mMouseScrolled, screen, x, y, 0.0D, amount);
+            invoke(mMouseScrolled, "mouseScrolled", screen, x, y, 0.0D, amount);
         } else {
-            invoke(mMouseScrolled, screen, x, y, amount);
+            invoke(mMouseScrolled, "mouseScrolled", screen, x, y, amount);
         }
     }
 
@@ -172,14 +175,23 @@ public final class ScreenMouseBridge {
         }
     }
 
-    private static void invoke(Method method, Object target, Object... args) {
+    private static void invoke(Method method, String label, Object target, Object... args) {
         if (method == null || target == null) {
+            if (LOGGED.add("missing:" + label)) {
+                SplitscreenLanClient.LOGGER.warn("Virtual cursor cannot inject {} on this Minecraft version", label);
+            }
             return;
         }
         try {
             method.invoke(target, args);
-        } catch (Throwable ignored) {
+            if (LOGGED.add("ok:" + label)) {
+                SplitscreenLanClient.LOGGER.info("Virtual cursor: {} injection works ({})", label, method.getName());
+            }
+        } catch (Throwable t) {
             // A screen that rejects injected input must never break rendering.
+            if (LOGGED.add("fail:" + label)) {
+                SplitscreenLanClient.LOGGER.warn("Virtual cursor {} injection failed: {}", label, t.toString());
+            }
         }
     }
 

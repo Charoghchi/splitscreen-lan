@@ -34,27 +34,14 @@ public final class GuiCursorController {
     private static final long QUICK_MOVE_REPEAT_NANOS = 260_000_000L;
     private static final long FRAME_FRESH_NANOS = 250_000_000L;
 
-    /** Bitmap arrow: 'B' outline, 'W' fill, '.' transparent. One character = one scaled GUI pixel. */
-    private static final String[] CURSOR_SHAPE = {
-            "B.........",
-            "BB........",
-            "BWB.......",
-            "BWWB......",
-            "BWWWB.....",
-            "BWWWWB....",
-            "BWWWWWB...",
-            "BWWWWWWB..",
-            "BWWWWWWWB.",
-            "BWWWWBBBBB",
-            "BWWBWB....",
-            "BWB.BWB...",
-            "BB..BWB...",
-            "B....BB..."
-    };
+    /** Star geometry: arm length in scaled GUI pixels (matches the console cursor look). */
+    private static final int STAR_ARM = 6;
 
-    private static final int OUTLINE_COLOR = 0xFF000000;
-    private static final int FILL_COLOR = 0xFFFFFFFF;
-    private static final int PRESSED_FILL_COLOR = 0xFF9BE89B;
+    private static final int STAR_CORE_COLOR = 0xFFFFFFFF;
+    private static final int STAR_PRESSED_COLOR = 0xFFB9FFB9;
+    private static final int STAR_GLOW_COLOR = 0x55FFFFFF;
+    private static final int STAR_PRESSED_GLOW_COLOR = 0x6650FF50;
+    private static final int STAR_SHADOW_COLOR = 0x66000000;
 
     private static Screen activeScreen;
     private static double cursorX;
@@ -72,6 +59,7 @@ public final class GuiCursorController {
     private static boolean hardwarePointerHidden;
     private static boolean physicalMouseSeen;
     private static Screen lastGateScreen;
+    private static final InputState GUI_STATE = new InputState();
     private static int lastRealMouseX = Integer.MIN_VALUE;
     private static int lastRealMouseY = Integer.MIN_VALUE;
 
@@ -106,7 +94,7 @@ public final class GuiCursorController {
             physicalMouseSeen = false;
         }
         suppressed = false;
-        setPointerHidden(false);
+        setPointerHidden(false, false);
     }
 
     /**
@@ -140,13 +128,19 @@ public final class GuiCursorController {
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
         PlayerInputProfile profile = config.getProfile(slot);
-        // Any player who has a controller bound gets the virtual cursor - even a mixed
-        // "keyboard & mouse + controller" setup, so the pad can always drive menus.
-        if (profile.getSdlDeviceIndex() < 0) {
+        SdlGamepadManager pads = HakuLib.getGamepadManager();
+
+        // Prefer the controller configured for this player slot, but never stay dead when the
+        // config has no device index yet: any pad connected to this instance can drive the cursor.
+        int device = profile.getSdlDeviceIndex();
+        if (device < 0 && !pads.getConnectedGamepads().isEmpty()) {
+            device = 0;
+        }
+        if (device < 0) {
             if (lastGateScreen != screen) {
                 lastGateScreen = screen;
                 SplitscreenLanClient.LOGGER.info(
-                        "Virtual cursor off: slot {} has no controller bound (device index {}), input type {}",
+                        "Virtual cursor off: no controller connected in this window (slot {} device {}, type {})",
                         slot, profile.getSdlDeviceIndex(), profile.getDeviceType());
             }
             endSession();
@@ -170,9 +164,10 @@ public final class GuiCursorController {
 
         detectPhysicalMouse(realMouseX, realMouseY);
 
-        InputState state = SplitscreenLanClient.getInputRouter().getState(slot);
-        SdlGamepadManager pads = HakuLib.getGamepadManager();
-        int device = profile.getSdlDeviceIndex();
+        // Fresh, frame-rate poll of the pad so the cursor stays smooth and never depends on
+        // the router (which does not poll keyboard/mouse-configured slots at all).
+        pads.pollDevice(device, profile.getDeadzone(), profile.getLookSensitivity(), profile.isInvertY(), GUI_STATE);
+        InputState state = GUI_STATE;
 
         int width = ScreenMouseBridge.width(screen);
         int height = ScreenMouseBridge.height(screen);
@@ -246,7 +241,7 @@ public final class GuiCursorController {
         }
 
         // 6. Hide the hardware pointer while a controller owns this window's cursor
-        setPointerHidden(!physicalMouseSeen);
+        setPointerHidden(!physicalMouseSeen, true);
 
         // 7. Draw the cursor on top of the screen
         if (graphics != null) {
@@ -290,7 +285,7 @@ public final class GuiCursorController {
         lastRealMouseX = Integer.MIN_VALUE;
         lastRealMouseY = Integer.MIN_VALUE;
         physicalMouseSeen = false;
-        setPointerHidden(false);
+        setPointerHidden(false, false);
     }
 
     private static void releaseButtons() {
@@ -321,26 +316,44 @@ public final class GuiCursorController {
         }
     }
 
-    private static void setPointerHidden(boolean hide) {
-        if (hardwarePointerHidden == hide) {
-            return;
+    private static void setPointerHidden(boolean hide, boolean reassert) {
+        if (hardwarePointerHidden != hide || reassert) {
+            // Re-assert every frame: Minecraft re-shows the SDL cursor whenever it re-grabs the
+            // mouse, so a one-shot hide is not enough.
+            HakuLib.getCursorController().setCursorVisible(!hide);
+            hardwarePointerHidden = hide;
         }
-        HakuLib.getCursorController().setCursorVisible(!hide);
-        hardwarePointerHidden = hide;
     }
 
+    /**
+     * Console-style cursor: a small four-point star with a soft glow, drawn from the same
+     * primitive Minecraft uses for its HUD (no textures, no Mixins).
+     */
     private static void drawCursor(GuiGraphicsExtractor graphics, int x, int y, boolean pressed) {
-        int fill = pressed ? PRESSED_FILL_COLOR : FILL_COLOR;
-        for (int row = 0; row < CURSOR_SHAPE.length; row++) {
-            String line = CURSOR_SHAPE[row];
-            for (int col = 0; col < line.length(); col++) {
-                char pixel = line.charAt(col);
-                if (pixel == '.') {
+        int core = pressed ? STAR_PRESSED_COLOR : STAR_CORE_COLOR;
+        int glow = pressed ? STAR_PRESSED_GLOW_COLOR : STAR_GLOW_COLOR;
+        int arm = STAR_ARM;
+
+        // Soft corner glow so the star never disappears on light grey inventory slots
+        for (int dy = -2; dy <= 2; dy++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (dx == 0 || dy == 0) {
                     continue;
                 }
-                int color = (pixel == 'B') ? OUTLINE_COLOR : fill;
-                graphics.fill(x + col, y + row, x + col + 1, y + row + 1, color);
+                graphics.fill(x + dx, y + dy, x + dx + 1, y + dy + 1, glow);
             }
         }
+
+        // Drop shadow one pixel down-right, then the crisp star on top
+        drawStar(graphics, x + 1, y + 1, arm, STAR_SHADOW_COLOR);
+        drawStar(graphics, x, y, arm, core);
+    }
+
+    private static void drawStar(GuiGraphicsExtractor graphics, int x, int y, int arm, int color) {
+        graphics.fill(x - arm, y, x + arm + 1, y + 1, color);
+        graphics.fill(x, y - arm, x + 1, y + arm + 1, color);
+        graphics.fill(x - 1, y - 1, x + 2, y + 2, color);
+        graphics.fill(x - 2, y, x + 3, y + 1, color);
+        graphics.fill(x, y - 2, x + 1, y + 3, color);
     }
 }
