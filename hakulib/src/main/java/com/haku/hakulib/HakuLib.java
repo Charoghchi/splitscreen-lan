@@ -1,6 +1,7 @@
 package com.haku.hakulib;
 
 import com.haku.hakulib.input.SdlGamepadManager;
+import com.haku.hakulib.window.SdlCursorController;
 import com.haku.hakulib.window.SdlWindowLayoutManager;
 import net.fabricmc.api.ClientModInitializer;
 import org.slf4j.Logger;
@@ -15,11 +16,13 @@ public final class HakuLib implements ClientModInitializer {
 
     private static final SdlGamepadManager GAMEPAD_MANAGER = new SdlGamepadManager();
     private static final SdlWindowLayoutManager WINDOW_LAYOUT_MANAGER = new SdlWindowLayoutManager();
+    private static final SdlCursorController CURSOR_CONTROLLER = new SdlCursorController();
 
     @Override
     public void onInitializeClient() {
         GAMEPAD_MANAGER.initialize();
         WINDOW_LAYOUT_MANAGER.initialize();
+        CURSOR_CONTROLLER.initialize();
         LOGGER.info("HakuLib initialized.");
     }
 
@@ -29,5 +32,9 @@ public final class HakuLib implements ClientModInitializer {
 
     public static SdlWindowLayoutManager getWindowLayoutManager() {
         return WINDOW_LAYOUT_MANAGER;
+    }
+
+    public static SdlCursorController getCursorController() {
+        return CURSOR_CONTROLLER;
     }
 }

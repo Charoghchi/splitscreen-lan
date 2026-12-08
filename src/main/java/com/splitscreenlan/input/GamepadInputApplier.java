@@ -87,11 +87,20 @@ public final class GamepadInputApplier {
 
         InputState state = inputRouter.getState(slot);
 
-        // Allow closing open menus/inventory with B/Circle or Start/Options
+        // Any open GUI: the controller drives the virtual mouse (right stick + A/X/LB/RB/L3)
+        // and B/Circle or Start/Options closes the screen. No physical mouse is required.
         if (ClientGui.screen(client) != null) {
+            GuiCursorController.tickFallback(client);
+
             boolean closeNow = (state.pauseMenu && !prevPausePressed) || (state.sneak && !prevBackPressed);
             prevPausePressed = state.pauseMenu;
             prevBackPressed = state.sneak;
+            prevAttackPressed = state.attack;
+            prevUsePressed = state.useItem;
+            prevInventoryPressed = state.openInventory;
+            prevSwapOffhandPressed = state.swapOffhand;
+            prevDropPressed = state.dropItem;
+            prevPerspectivePressed = state.togglePerspective;
             if (closeNow && client.player != null) {
                 ClientGui.screen(client).onClose();
             }

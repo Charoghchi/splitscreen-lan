@@ -3,6 +3,7 @@ package com.splitscreenlan.client.gui;
 import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.PlayerInputProfile;
+import com.splitscreenlan.input.GuiCursorController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -28,8 +29,15 @@ public final class ControllerBindingsScreen extends Screen {
             new BindingEntry("hotbar_prev", "Hotbar Left", 9),
             new BindingEntry("hotbar_next", "Hotbar Right", 10),
             new BindingEntry("perspective", "Camera (F5)", 11),
-            new BindingEntry("drop", "Drop Item", 12)
+            new BindingEntry("drop", "Drop Item", 12),
+            new BindingEntry("cursor_click", "Cursor Click (GUI)", 0),
+            new BindingEntry("cursor_right_click", "Cursor Right Click", 2),
+            new BindingEntry("quick_move", "Quick Move Stacks", 7),
+            new BindingEntry("scroll_up", "Scroll Up / Lists", 10),
+            new BindingEntry("scroll_down", "Scroll Down / Lists", 9)
     };
+
+    private boolean listeningArmed = false;
 
     private final Screen parent;
     private final PlayerInputProfile profile;
@@ -49,8 +57,8 @@ public final class ControllerBindingsScreen extends Screen {
         int leftX = centerX - colW - gap / 2;
         int rightX = centerX + gap / 2;
         int rowH = 20;
-        int stepY = 24;
-        int startY = 36;
+        int stepY = 22;
+        int startY = 32;
 
         for (int i = 0; i < ENTRIES.length; i++) {
             BindingEntry entry = ENTRIES[i];
@@ -63,17 +71,22 @@ public final class ControllerBindingsScreen extends Screen {
                     formatLabel(entry),
                     btn -> {
                         listeningKey = entry.key();
+                        // Wait for the selecting button to be released before capturing the new one.
+                        listeningArmed = false;
+                        GuiCursorController.setSuppressed(true);
                         rebuildWidgets();
                     }
             ).bounds(x, y, colW, rowH).build());
         }
 
-        int bottomY = Math.min(this.height - 28, startY + ((ENTRIES.length + 1) / 2) * stepY + 12);
+        int rows = (ENTRIES.length + 1) / 2;
+        int bottomY = Math.min(this.height - 28, startY + rows * stepY + 4);
         addRenderableWidget(Button.builder(
                 Component.literal("Reset Defaults"),
                 btn -> {
                     profile.resetBindings();
                     listeningKey = null;
+                    listeningArmed = false;
                     SplitscreenLanClient.getConfigManager().save();
                     rebuildWidgets();
                 }
@@ -88,16 +101,37 @@ public final class ControllerBindingsScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
-        if (listeningKey != null && profile.getSdlDeviceIndex() >= 0) {
-            SdlGamepadManager gm = SplitscreenLanClient.getInputRouter().getSdlGamepadManager();
-            int pressed = gm.getFirstPressedButtonIndex(profile.getSdlDeviceIndex());
-            if (pressed >= 0) {
-                profile.setBinding(listeningKey, pressed);
-                listeningKey = null;
-                SplitscreenLanClient.getConfigManager().save();
-                rebuildWidgets();
-            }
+        if (listeningKey == null) {
+            GuiCursorController.setSuppressed(false);
+            return;
         }
+        GuiCursorController.setSuppressed(true);
+        if (profile.getSdlDeviceIndex() < 0) {
+            return;
+        }
+        SdlGamepadManager gm = SplitscreenLanClient.getInputRouter().getSdlGamepadManager();
+        int pressed = gm.getFirstPressedButtonIndex(profile.getSdlDeviceIndex());
+        if (!listeningArmed) {
+            // Ignore the button that opened the listening state: wait until everything is released.
+            if (pressed < 0) {
+                listeningArmed = true;
+            }
+            return;
+        }
+        if (pressed >= 0) {
+            profile.setBinding(listeningKey, pressed);
+            listeningKey = null;
+            listeningArmed = false;
+            GuiCursorController.setSuppressed(false);
+            SplitscreenLanClient.getConfigManager().save();
+            rebuildWidgets();
+        }
+    }
+
+    @Override
+    public void removed() {
+        GuiCursorController.setSuppressed(false);
+        super.removed();
     }
 
     private Component formatLabel(BindingEntry entry) {

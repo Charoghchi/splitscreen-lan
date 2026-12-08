@@ -5,6 +5,7 @@ import com.splitscreenlan.client.gui.OptionsScreenIntegration;
 import com.splitscreenlan.client.render.SplitscreenOverlayRenderer;
 import com.splitscreenlan.config.ConfigManager;
 import com.splitscreenlan.config.SplitscreenConfig;
+import com.splitscreenlan.input.GuiCursorController;
 import com.splitscreenlan.input.InputRouter;
 import com.splitscreenlan.session.SplitscreenSessionManager;
 import com.splitscreenlan.viewport.ViewportManager;
@@ -41,6 +42,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         SplitscreenKeybinds.register();
         SplitscreenOverlayRenderer.register();
         OptionsScreenIntegration.register();
+        GuiCursorController.register();
 
         // Reset back to Singleplayer whenever leaving a world
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

@@ -1,6 +1,23 @@
 # Splitscreen LAN 0.3.0a
 
-Third alpha, focused on the one thing that kept breaking: getting guests into the world.
+Third alpha, focused on the one thing that kept breaking: getting guests into the world - plus the first
+half of full controller support: **a controller player no longer needs a mouse.**
+
+### Added
+
+- **Virtual mouse for controller players.** Open any menu - inventory, pause, chat-free screens, even this
+  mod's own settings - and the right stick moves a soft cursor that the mod draws itself:
+  - **A / Cross** left click (hold and move to drag stacks), **X / Square** right click (split stacks),
+    **LB / RB** scrolls lists, tabs and hovered slot stacks, **L3** quick-moves the stack under the cursor
+    (the console version of shift + click), **B / Circle** or **Start** closes the menu.
+  - Hover, tooltips, slot highlighting and sliders all follow the virtual cursor, because the mod feeds real
+    `mouseMoved` / `mouseClicked` / `mouseDragged` / `mouseScrolled` events into whatever screen is open.
+  - The hardware pointer is hidden per window while a controller is in charge, and comes back instantly if
+    you touch the real mouse.
+  - Every one of those buttons is remappable per player under **Controller Controls...**.
+- **Zero Mixins, still.** The cursor and the drawing use Fabric API events (`ScreenEvents.afterExtract`) and
+  reflection against the running game classes, so it keeps working in 500+ mod modpacks and on OpenGL and
+  Vulkan with no conflicts.
 
 ### Fixed
 
@@ -61,7 +78,7 @@ Second alpha. The big change is **one JAR per Minecraft version** — the same m
 
 ### Requirements
 
-Minecraft 26.3 / 26.2 / 26.1.x · Fabric Loader 0.20.1+ · Java 25+ · Fabric API · HakuLib 0.1.0b
+Minecraft 26.3 / 26.2 / 26.1.x · Fabric Loader 0.20.1+ · Java 25+ · Fabric API · HakuLib 0.1.1b
 
 ---
 

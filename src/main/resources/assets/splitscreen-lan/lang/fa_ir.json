@@ -17,5 +17,6 @@
   "input.splitscreen-lan.unassigned": "تنظیم‌نشده",
   "prompt.splitscreen-lan.join_title": "آیا دستگاه %s به بازی بپیوندد؟",
   "prompt.splitscreen-lan.join_actions": "[X / A] بله    [O / B] خیر",
-  "prompt.splitscreen-lan.joined": "%s با دستگاه %s اضافه شد"
+  "prompt.splitscreen-lan.joined": "%s با دستگاه %s اضافه شد",
+  "hint.splitscreen-lan.controller_mouse": "استیک راست = نشانگر · A کلیک · X کلیک راست · LB/RB اسکرول · L3 انتقال سریع · B بستن"
 }

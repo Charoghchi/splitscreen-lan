@@ -299,6 +299,27 @@ public final class SdlGamepadManager {
         }
     }
 
+    /**
+     * Reads one raw SDL button index for the given device (standard gamepad mapping or generic joystick),
+     * so per-player remapped bindings (see PlayerInputProfile#getBinding) can be honoured directly.
+     * Returns false for out-of-range devices/buttons instead of throwing, so GUI code stays safe.
+     */
+    public boolean isButtonPressed(int deviceIndex, int button) {
+        if (!initialized) {
+            initialize();
+        }
+        if (deviceIndex < 0 || deviceIndex >= connectedGamepads.size() || button < 0) {
+            return false;
+        }
+        ConnectedGamepad pad = connectedGamepads.get(deviceIndex);
+        if (pad.isStandardGamepad()) {
+            long handle = openGamepadHandles.getOrDefault(pad.instanceId(), 0L);
+            return handle != 0L && readGamepadButton(handle, button);
+        }
+        long handle = openJoystickHandles.getOrDefault(pad.instanceId(), 0L);
+        return handle != 0L && readJoystickButton(handle, button);
+    }
+
     private boolean isStandardOrGenericButtonPressed(int deviceIndex, int standardBtn, int genericBtn) {
         if (!initialized) {
             initialize();

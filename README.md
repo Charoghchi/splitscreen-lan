@@ -22,6 +22,11 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
   - Standard gamepads: **Xbox** (360 / One / Series X|S), **PlayStation** (DualShock 4 / DualSense), **Nintendo Switch** (Pro / Joy-Con), **Steam Deck**, **8BitDo**, **Logitech**, etc.
   - Generic / DirectInput USB & Bluetooth controllers and adapters via automatic `SDLJoystick` fallback.
   - Only **actually detected** devices are listed — with per-player **Deadzone**, **Look Sensitivity**, and **Invert Y-Axis** controls.
+- **Controller Mouse (no physical mouse needed):** in any menu, a controller player uses a soft cursor driven by the **right stick**:
+  - **A / Cross** — left click (hold to drag stacks) · **X / Square** — right click (split stacks) · **LB / RB** — scroll lists and tabs
+  - **L3** — quick move the stack under the cursor (same as shift + click) · **B / Circle** or **Start** — close the menu
+  - The pointer is drawn by the mod inside that split-screen window only, and the hardware pointer is hidden while a controller owns the window.
+  - All of these buttons can be remapped per player in **Pause Menu → Splitscreen... → Controller Controls...**
 - **Zero-Conflict Modpack Design:** Built with Fabric API events (`ScreenEvents`, `HudElementRegistry`, `KeyMappingHelper`) and scoped viewport state so it stays compatible even in **500+ mod** modpacks.
 - **Bilingual Support:** English (`en_us`) and Persian (`fa_ir`).
 
@@ -31,7 +36,7 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 
 - **Minecraft:** `26.3`, `26.2` or `26.1.x`
 - **Mod Loader:** Fabric Loader `0.20.1` or newer
-- **Dependency:** Fabric API (matching your Minecraft version) & **HakuLib** (`0.1.0b` or newer)
+- **Dependency:** Fabric API (matching your Minecraft version) & **HakuLib** (`0.1.1b` or newer)
 - **Java:** Java `25` or newer
 
 ---
@@ -42,6 +47,7 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 - **`F8`** — Toggle Splitscreen ON / OFF
 - **`F9`** — Cycle Splitscreen Layout
 - **`F10`** — Open Splitscreen Settings
+- **In menus (controller players):** right stick = cursor, **A** click, **X** right click, **LB/RB** scroll, **L3** quick move, **B/Start** close.
 
 Settings are automatically saved to `config/splitscreen-lan.json`.
 
@@ -93,6 +99,11 @@ Licensed under the [MIT License](LICENSE).
   - دسته‌های استاندارد: **Xbox** (360 / One / Series X|S)، **PlayStation** (DualShock 4 / DualSense PS5)، **Nintendo Switch**، **Steam Deck**، **8BitDo**، **Logitech** و ...
   - دسته‌های معمولی، قدیمی و غیر‌استاندارد (DirectInput، تبدیل‌های USB و دسته‌های متفرقه) از طریق پشتیبانی خودکار `SDLJoystick`.
   - نمایش **فقط دستگاه‌های واقعاً متصل‌شده** با امکان تنظیم **Deadzone**، **حساسیت دوربین** و **Invert Y-Axis** برای هر بازیکن.
+- **ماوس دسته‌ی بازی (بدون نیاز به ماوس واقعی):** داخل منوها، بازیکنِ دسته‌ای یک نشانگر نرم دارد که با **استیک راست** حرکت می‌کند:
+  - **A / ✕** — کلیک چپ (نگه‌داشتن = کشیدنِ آیتم) · **X / □** — کلیک راست (تقسیم استک) · **LB / RB** — اسکرول لیست‌ها و تب‌ها
+  - **L3** — انتقال سریع استکِ زیر نشانگر (معادل Shift + کلیک) · **B / ○** یا **Start** — بستن منو
+  - نشانگر فقط داخل همان پنجره‌ی split-screen کشیده می‌شود و نشانگر واقعی سیستم تا زمانی که دسته کنترل پنجره را در دست دارد پنهان می‌ماند.
+  - همه‌ی این دکمه‌ها برای هر بازیکن از مسیر **منوی Pause ← Splitscreen... ← Controller Controls...** قابل تغییر است.
 - **پیغام خودکار اتصال دسته به سبک کنسول:** با زدن هر دکمه روی دسته‌ی دوم، پیغام پیکسلی اتصال (با آیکون‌های PlayStation `✕ / ○` یا Xbox `A / B`) نمایش داده می‌شود و بازیکن می‌تواند نام دلخواه خود را وارد کرده و مستقیم وارد دنیای LAN شود.
 - **سازگار با مادپک‌های سنگین (+۵۰۰ مود):** طراحی بدون تداخل (Zero-Conflict) با استفاده از رویدادهای استاندارد Fabric API.
 - **پشتیبانی دو‌زبانه:** انگلیسی (`en_us`) و فارسی (`fa_ir`).
@@ -103,7 +114,7 @@ Licensed under the [MIT License](LICENSE).
 
 - **ماینکرفت:** `26.3`، `26.2` یا `26.1.x`
 - **ماد لودر:** Fabric Loader نسخه `0.20.1` یا جدیدتر
-- **وابستگی‌ها:** **Fabric API** (هم‌نسخه با ماینکرفت شما) و **HakuLib** (`0.1.0b` یا جدیدتر)
+- **وابستگی‌ها:** **Fabric API** (هم‌نسخه با ماینکرفت شما) و **HakuLib** (`0.1.1b` یا جدیدتر)
 - **جاوا:** Java `25` یا جدیدتر
 
 ---
@@ -114,6 +125,7 @@ Licensed under the [MIT License](LICENSE).
 - **`F8`** — فعال / غیرفعال‌سازی سریع Splitscreen
 - **`F9`** — تغییر چیدمان صفحه (Layout)
 - **`F10`** — باز کردن صفحه تنظیمات مود
+- **داخل منوها (برای بازیکن دسته‌ای):** استیک راست = نشانگر، **A** کلیک، **X** کلیک راست، **LB/RB** اسکرول، **L3** انتقال سریع، **B/Start** بستن منو.
 
 تنظیمات به صورت خودکار در فایل `config/splitscreen-lan.json` ذخیره می‌شوند.
 

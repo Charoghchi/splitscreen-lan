@@ -19,6 +19,7 @@ No Mixins. No core changes. Built to keep working inside huge modpacks.
 - **One window per player.** Every extra player gets a real second Minecraft instance, automatically tiled side by side and joined straight into the host world over loopback LAN.
 - **Any controller.** Xbox, PlayStation, Switch Pro, Steam Deck, 8BitDo — plus generic / DirectInput devices. Only the devices you actually have plugged in are listed.
 - **Any input mix.** Give Player 1 keyboard & mouse and Player 2–4 controllers, or all four on controllers. Fully remappable per player.
+- **No mouse needed on a controller.** In every menu the right stick drives a soft cursor: **A** click, **X** right click, **LB/RB** scroll, **L3** quick-move a stack (shift + click), **B** close. The hardware pointer is hidden per window while a controller owns it.
 - **Layouts.** Horizontal, Vertical, 2×2 Grid, Focus Top and Focus Left, with an adjustable window gap.
 
 ### Requirements
@@ -62,6 +63,7 @@ Settings: **Pause Menu → Splitscreen...**, or **Mod Menu → Config**. Shortcu
 - **یک پنجره برای هر بازیکن:** بازیکنان دوم تا چهارم در پنجره‌های جداگانه و بدون حاشیه، کنار هم چیده می‌شوند و مستقیم به دنیای بازیکن اول وصل می‌شوند.
 - **پشتیبانی از همه‌ی دسته‌ها:** ایکس‌باکس، پلی‌استیشن، نینتندو سوییچ، استیم‌دک، ۸بیت‌دو و حتی دسته‌های DirectInput عمومی. فقط دستگاه‌هایی که واقعاً وصل هستند نمایش داده می‌شوند.
 - **ترکیب آزاد ورودی:** بازیکن اول با ماوس و کیبورد، بقیه با دسته — یا هر ترکیب دیگری که بخواهید. تنظیم دکمه‌ها برای هر بازیکن جداگانه است.
+- **بدون نیاز به ماوس واقعی برای بازیکن دسته‌ای:** داخل همه‌ی منوها استیک راست یک نشانگر نرم را حرکت می‌دهد: **A** کلیک، **X** کلیک راست، **LB/RB** اسکرول، **L3** انتقال سریع استک (معادل Shift + کلیک) و **B** بستن منو. نشانگر واقعی سیستم هم فقط داخل همان پنجره پنهان می‌شود.
 - **چیدمان‌های مختلف:** افقی، عمودی، شبکه‌ی ۲×۲، تمرکز بالا و تمرکز چپ، همراه با فاصله‌ی قابل تنظیم بین پنجره‌ها.
 
 ### پیش‌نیازها

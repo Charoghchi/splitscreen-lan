@@ -17,5 +17,6 @@
   "input.splitscreen-lan.unassigned": "Unassigned",
   "prompt.splitscreen-lan.join_title": "Join with %s?",
   "prompt.splitscreen-lan.join_actions": "[X / A] Yes    [O / B] No",
-  "prompt.splitscreen-lan.joined": "%s joined with %s"
+  "prompt.splitscreen-lan.joined": "%s joined with %s",
+  "hint.splitscreen-lan.controller_mouse": "Right stick = cursor · A click · X right click · LB/RB scroll · L3 quick move · B close"
 }
