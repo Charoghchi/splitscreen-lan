@@ -9,23 +9,35 @@ import net.minecraft.world.level.GameType;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
- * Manages the local LAN endpoint for split-screen sessions.
- * Automatically publishes the integrated singleplayer server to LAN when split-screen is on.
- * <p>
- * The publish API is invoked reflectively because its signature differs between
- * Minecraft 26.1, 26.2 and 26.3; every candidate overload is tried and logged.
+ * Manages the local LAN endpoint for split-screen sessions: publishes the integrated singleplayer
+ * server to LAN and exposes the resulting loopback address to guest windows.
+ *
+ * <p>The publish call is made reflectively, but <b>never by method name</b>: at runtime the game runs
+ * with intermediary mappings, so every Minecraft method is renamed to something like
+ * {@code method_24708}. Name based lookups therefore match nothing at all (that is why Auto-LAN used
+ * to fail silently). Selection is done by <b>parameter shape</b> instead - a publish method always
+ * takes a {@link GameType}, an {@code int} port and optionally a {@code boolean} - which survives
+ * mapping changes, obfuscation and renames between 26.1, 26.2 and 26.3.
+ *
+ * <p>Publishing itself happens on the server thread, so after a successful invocation the bridge waits
+ * a few ticks for {@code isPublished()} to flip instead of hammering the server with retries.
  */
 public final class LanSplitscreenBridge {
     private static final int MAX_AUTO_ATTEMPTS = 8;
     private static final int AUTO_RETRY_TICKS = 40;
+    private static final int PUBLISH_SETTLE_TICKS = 25;
 
     private String lanHost = "127.0.0.1";
     private int lanPort = -1;
-    private boolean autoPublishAttempted = false;
     private int autoAttempts = 0;
     private int ticksSinceAttempt = 0;
+    private int settleTicks = 0;
+    private boolean dumpedCandidates = false;
 
     public void tick(Minecraft client) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
@@ -39,101 +51,155 @@ public final class LanSplitscreenBridge {
             return;
         }
 
-        if (server.isPublished()) {
-            int port = server.getPort();
-            if (port > 0) {
-                this.lanHost = "127.0.0.1";
-                this.lanPort = port;
+        if (this.settleTicks > 0) {
+            this.settleTicks--;
+        }
+
+        // Picked up whether we published the world or the player did it by hand.
+        int publishedPort = publishedPort(server);
+        if (publishedPort > 0) {
+            if (this.lanPort != publishedPort) {
+                SplitscreenLanClient.LOGGER.info("[splitscreen-lan] LAN endpoint ready on {}:{}",
+                        "127.0.0.1", publishedPort);
             }
-            this.autoPublishAttempted = true;
+            this.lanHost = "127.0.0.1";
+            this.lanPort = publishedPort;
             this.autoAttempts = 0;
+            this.ticksSinceAttempt = 0;
+            this.settleTicks = 0;
             return;
         }
 
         this.lanPort = -1;
 
-        // Auto-LAN: keep retrying for a while instead of giving up after a single failure.
-        if (!config.isAutoLan() || this.autoAttempts >= MAX_AUTO_ATTEMPTS) {
+        if (!config.isAutoLan() || this.autoAttempts >= MAX_AUTO_ATTEMPTS || this.settleTicks > 0) {
             return;
         }
-        if (++this.ticksSinceAttempt < AUTO_RETRY_TICKS && this.autoAttempts > 0) {
+        if (this.autoAttempts > 0 && ++this.ticksSinceAttempt < AUTO_RETRY_TICKS) {
             return;
         }
         this.ticksSinceAttempt = 0;
-        this.autoPublishAttempted = true;
         this.autoAttempts++;
-        SplitscreenLanClient.LOGGER.info("[splitscreen-lan] auto-LAN attempt {} on port {}", this.autoAttempts,
-                ensureLanPublished(client));
+
+        int port = ensureLanPublished(client);
+        SplitscreenLanClient.LOGGER.info("[splitscreen-lan] auto-LAN attempt {}/{} -> {}",
+                this.autoAttempts, MAX_AUTO_ATTEMPTS, port > 0 ? ("127.0.0.1:" + port) : "not published");
+        if (this.autoAttempts == MAX_AUTO_ATTEMPTS) {
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] giving up on Auto-LAN after {} attempts. "
+                    + "Open the world to LAN by hand (Esc > Open to LAN) - the mod picks the port up automatically.",
+                    MAX_AUTO_ATTEMPTS);
+        }
     }
 
     /**
-     * Ensures the integrated server is published to LAN on a local port and returns that port, or -1.
+     * Publishes the integrated server to LAN on a free loopback port and returns that port, or -1.
      */
     public int ensureLanPublished(Minecraft client) {
         if (client == null) {
-            return lanPort;
+            return this.lanPort;
         }
         IntegratedServer server = client.getSingleplayerServer();
         if (server == null) {
-            return lanPort;
-        }
-        if (server.isPublished() && server.getPort() > 0) {
-            this.lanPort = server.getPort();
             return this.lanPort;
         }
 
-        int port = HttpUtil.getAvailablePort();
-        GameType gameType = server.getDefaultGameType();
+        int already = publishedPort(server);
+        if (already > 0) {
+            this.lanHost = "127.0.0.1";
+            this.lanPort = already;
+            return already;
+        }
 
-        // Call it exactly like the vanilla "Open to LAN" button does: from the calling thread.
+        GameType gameType = server.getDefaultGameType();
+        int port = HttpUtil.getAvailablePort();
         int published = publish(server, gameType, port);
         if (published > 0) {
             this.lanHost = "127.0.0.1";
             this.lanPort = published;
             SplitscreenLanClient.LOGGER.info("[splitscreen-lan] world published to LAN on 127.0.0.1:{}", published);
-            return this.lanPort;
+            return published;
         }
-
-        SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] auto-LAN failed on port {}. Candidates: {}",
-                port, describePublishMethods(server));
-        return lanPort;
+        return this.lanPort;
     }
 
     private int publish(IntegratedServer server, GameType gameType, int port) {
-        for (Method method : server.getClass().getMethods()) {
-            if (!isPublishCandidate(method)) {
-                continue;
-            }
+        List<Method> candidates = publishCandidates(server);
+        if (candidates.isEmpty()) {
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] no publish method found on {}. Dump: {}",
+                    server.getClass().getName(), describeMethods(server));
+            return -1;
+        }
+
+        boolean invoked = false;
+        for (Method method : candidates) {
             Object[] args = buildArgs(method, gameType, port);
             if (args == null) {
                 continue;
             }
             try {
-                Object result = method.invoke(server, args);
-                SplitscreenLanClient.LOGGER.info("[splitscreen-lan] called {} -> {}", signature(method), result);
+                method.invoke(server, args);
+                invoked = true;
+                int now = publishedPort(server);
+                SplitscreenLanClient.LOGGER.info("[splitscreen-lan] invoked {}({}) -> published port {}",
+                        method.getName(), describeParams(method), now);
+                if (now > 0) {
+                    return now;
+                }
             } catch (Throwable t) {
                 Throwable cause = t.getCause() != null ? t.getCause() : t;
-                SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] {} threw {}: {}",
-                        signature(method), cause.getClass().getSimpleName(), cause.getMessage());
-                continue;
-            }
-            if (server.isPublished()) {
-                return server.getPort() > 0 ? server.getPort() : port;
+                SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] {}({}) threw {}: {}",
+                        method.getName(), describeParams(method),
+                        cause.getClass().getSimpleName(), cause.getMessage());
             }
         }
-        return server.isPublished() ? (server.getPort() > 0 ? server.getPort() : port) : -1;
+
+        if (invoked) {
+            // Vanilla finishes publishing on the server thread; give it a moment before retrying.
+            this.settleTicks = PUBLISH_SETTLE_TICKS;
+        } else {
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] every publish candidate was rejected. Dump: {}",
+                    describeMethods(server));
+        }
+        return -1;
     }
 
-    private static boolean isPublishCandidate(Method method) {
-        String name = method.getName().toLowerCase();
-        if (!name.contains("publish") && !name.contains("lantolan") && !name.contains("opentolan")) {
-            return false;
+    /**
+     * Finds every method that looks like "publish this world to LAN": it takes a {@link GameType}
+     * and an {@code int} port, plus optionally a {@code boolean}. Names are ignored on purpose.
+     */
+    private static List<Method> publishCandidates(IntegratedServer server) {
+        List<Method> candidates = new ArrayList<>();
+        for (Method method : server.getClass().getMethods()) {
+            if (Modifier.isStatic(method.getModifiers()) || method.isSynthetic() || method.isBridge()) {
+                continue;
+            }
+            Class<?>[] params = method.getParameterTypes();
+            if (params.length < 2 || params.length > 4) {
+                continue;
+            }
+            boolean gameType = false;
+            boolean port = false;
+            boolean onlyKnownTypes = true;
+            for (Class<?> type : params) {
+                if (type == GameType.class) {
+                    gameType = true;
+                } else if (type == int.class || type == Integer.class) {
+                    port = true;
+                } else if (type != boolean.class && type != Boolean.class) {
+                    onlyKnownTypes = false;
+                }
+            }
+            if (gameType && port && onlyKnownTypes) {
+                candidates.add(method);
+            }
         }
-        if (Modifier.isStatic(method.getModifiers())) {
-            return false;
-        }
-        Class<?>[] params = method.getParameterTypes();
-        return params.length >= 2 && params.length <= 5;
+        // The classic signature (GameType, boolean, int) first, then anything else.
+        candidates.sort(Comparator.<Method>comparingInt(LanSplitscreenBridge::rank).thenComparing(Method::getName));
+        return candidates;
+    }
+
+    private static int rank(Method method) {
+        return method.getParameterCount() == 3 ? 0 : 1;
     }
 
     private static Object[] buildArgs(Method method, GameType gameType, int port) {
@@ -141,12 +207,12 @@ public final class LanSplitscreenBridge {
         Object[] args = new Object[params.length];
         for (int i = 0; i < params.length; i++) {
             Class<?> type = params[i];
-            if (type == boolean.class || type == Boolean.class) {
-                args[i] = false;
+            if (type == GameType.class) {
+                args[i] = gameType;
             } else if (type == int.class || type == Integer.class) {
                 args[i] = port;
-            } else if (type.isAssignableFrom(GameType.class) || type == GameType.class) {
-                args[i] = gameType;
+            } else if (type == boolean.class || type == Boolean.class) {
+                args[i] = false;
             } else {
                 return null;
             }
@@ -154,8 +220,16 @@ public final class LanSplitscreenBridge {
         return args;
     }
 
-    private static String signature(Method method) {
-        StringBuilder sb = new StringBuilder(method.getName()).append('(');
+    private static int publishedPort(IntegratedServer server) {
+        try {
+            return server.isPublished() ? Math.max(server.getPort(), -1) : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    private static String describeParams(Method method) {
+        StringBuilder sb = new StringBuilder();
         Class<?>[] params = method.getParameterTypes();
         for (int i = 0; i < params.length; i++) {
             if (i > 0) {
@@ -163,39 +237,58 @@ public final class LanSplitscreenBridge {
             }
             sb.append(params[i].getSimpleName());
         }
-        return sb.append(')').toString();
+        return sb.toString();
     }
 
-    private static String describePublishMethods(IntegratedServer server) {
+    /**
+     * Diagnostic dump for bug reports: what the game actually offers on this Minecraft version.
+     */
+    private String describeMethods(IntegratedServer server) {
+        if (this.dumpedCandidates) {
+            return "(already logged)";
+        }
+        this.dumpedCandidates = true;
         StringBuilder sb = new StringBuilder();
         for (Method method : server.getClass().getMethods()) {
-            String name = method.getName().toLowerCase();
-            if (name.contains("publish") || name.contains("lan") || name.contains("port")) {
-                if (sb.length() > 0) {
-                    sb.append(" | ");
+            Class<?>[] params = method.getParameterTypes();
+            boolean interesting = false;
+            for (Class<?> type : params) {
+                String name = type.getSimpleName().toLowerCase();
+                if (type == GameType.class || name.contains("gamesettings") || name.contains("lan")) {
+                    interesting = true;
+                    break;
                 }
-                sb.append(signature(method));
             }
+            String methodName = method.getName().toLowerCase();
+            if (!interesting && !methodName.contains("port") && !methodName.contains("publish")
+                    && !methodName.contains("lan")) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(" | ");
+            }
+            sb.append(method.getName()).append('(').append(describeParams(method)).append(')');
         }
         return sb.length() == 0 ? "none" : sb.toString();
     }
 
     public void reset() {
         this.lanPort = -1;
-        this.autoPublishAttempted = false;
         this.autoAttempts = 0;
         this.ticksSinceAttempt = 0;
+        this.settleTicks = 0;
+        this.dumpedCandidates = false;
     }
 
     public boolean isLanReady() {
-        return lanPort > 0;
+        return this.lanPort > 0;
     }
 
     public int getLanPort() {
-        return lanPort;
+        return this.lanPort;
     }
 
     public String getLanAddress() {
-        return isLanReady() ? (lanHost + ":" + lanPort) : "Offline";
+        return isLanReady() ? (this.lanHost + ":" + this.lanPort) : "Offline";
     }
 }

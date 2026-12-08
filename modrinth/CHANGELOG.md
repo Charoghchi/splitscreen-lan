@@ -1,3 +1,24 @@
+# Splitscreen LAN 0.3.0a
+
+Third alpha, focused on the one thing that kept breaking: getting guests into the world.
+
+### Fixed
+
+- **Auto-LAN now really opens the world to LAN.** The publisher used to look the publish method up **by
+  name** (`publishToLan`, `openToLan`, …). A running game renames every Minecraft method to intermediary
+  names (`method_24708`), so the lookup matched *nothing* and the world was never published - the mod just
+  said "Auto-LAN failed". The call is now selected by **parameter shape** (a `GameType` plus a port), which
+  survives every mapping change and every rename between 26.1 and 26.3.
+- **Waits for the server thread.** Publishing happens on the server thread, so the bridge now waits a few
+  ticks for the port to actually open instead of retrying blindly every tick.
+- **Better diagnostics.** Every attempt logs its result under `[splitscreen-lan]`, including the exact
+  method that was invoked, the port it returned, any exception, and - if nothing matches at all - a dump of
+  the candidate methods so the problem can be fixed from a bug report alone.
+- **No more dead guest windows.** If publishing fails, the join attempt stops with a message telling you to
+  press Esc > Open to LAN; the mod keeps watching for that port and uses it as soon as it appears.
+
+---
+
 # Splitscreen LAN 0.2.0a
 
 Second alpha. The big change is **one JAR per Minecraft version** — the same mod now runs on

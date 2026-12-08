@@ -116,6 +116,9 @@ jobs:
             echo "Drop the Splitscreen LAN jar **and** the HakuLib jar of the same Minecraft version into your"
             echo "\`mods\` folder, together with Fabric API. Do not mix jars from different Minecraft versions."
             echo
+            echo "**Required mods: Fabric API and HakuLib only.** FerriteCore is not needed, and Controlify must"
+            echo "stay off for its controller support - Splitscreen owns the controllers itself."
+            echo
             echo "---"
             echo
             echo "## What's new in ${VERSION}"
@@ -126,8 +129,13 @@ jobs:
             echo
             cat modrinth/description.md
           } > /tmp/release_notes.md
-          wc -l /tmp/release_notes.md
+          LINES="$(wc -l < /tmp/release_notes.md)"
+          echo "release notes: ${LINES} lines"
           head -n 20 /tmp/release_notes.md
+          if [ "${LINES}" -lt 40 ] || ! grep -q "Which file do I need?" /tmp/release_notes.md; then
+            echo "::warning::Composed release notes look broken - falling back to modrinth/CHANGELOG.md"
+            cp modrinth/CHANGELOG.md /tmp/release_notes.md
+          fi
 
       - name: Create GitHub release
         env:
