@@ -3,6 +3,7 @@ package com.splitscreenlan.compat;
 import com.splitscreenlan.SplitscreenLanClient;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
 
 /**
  * Sends artificial mouse events to any vanilla/modded {@link Screen}.
@@ -65,7 +66,7 @@ public final class ScreenMouseBridge {
             return;
         }
         try {
-            screen.mouseClicked(new MouseButtonEvent(x, y, button), false);
+            screen.mouseClicked(new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0)), false);
         } catch (Throwable t) {
             fail("mouseClicked", t);
         }
@@ -76,7 +77,7 @@ public final class ScreenMouseBridge {
             return;
         }
         try {
-            screen.mouseReleased(new MouseButtonEvent(x, y, button));
+            screen.mouseReleased(new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0)));
         } catch (Throwable t) {
             fail("mouseReleased", t);
         }
@@ -87,7 +88,7 @@ public final class ScreenMouseBridge {
             return;
         }
         try {
-            screen.mouseDragged(new MouseButtonEvent(x, y, button), dragX, dragY);
+            screen.mouseDragged(new MouseButtonEvent(x, y, new MouseButtonInfo(button, 0)), dragX, dragY);
         } catch (Throwable t) {
             fail("mouseDragged", t);
         }
