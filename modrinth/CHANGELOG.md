@@ -3,6 +3,15 @@
 Third alpha, focused on the one thing that kept breaking: getting guests into the world - plus the first
 half of full controller support: **a controller player no longer needs a mouse.**
 
+### One jar for every version
+
+- **Minecraft stays one file.** 26.1.x, 26.2 and 26.3 now share a single `splitscreen-lan` jar (and a
+  single `hakulib` jar). There is no "which file do I need?" any more: drop both jars in `mods`.
+- **Fixed on 26.2 and 26.1.x.** The mod used to look game members up by their readable names, but a
+  running game renames everything (`method_25402`, `field_xxxx`). Screen opening, mining with the
+  trigger and the FPS-throttle fix therefore silently did nothing on those versions. Every lookup is
+  now done by **shape** or with a **direct call**, so the same code works on all three versions.
+
 ### Added
 
 - **Virtual mouse for controller players.** Open any menu - inventory, pause, chat-free screens, even this

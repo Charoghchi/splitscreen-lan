@@ -31,7 +31,7 @@ processResources {
     inputs.property "loader_version", project.loader_version
     filteringCharset "UTF-8"
 
-    def mcPredicate = project.findProperty("mc_predicate") ?: "~${project.minecraft_version}"
+    def mcPredicate = project.findProperty("mc_predicate") ?: ">=26.1 <26.4"
     inputs.property "mc_predicate", mcPredicate
     filesMatching("fabric.mod.json") {
         expand(

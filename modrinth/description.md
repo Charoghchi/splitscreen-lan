@@ -26,7 +26,7 @@ No Mixins. No core changes. Built to keep working inside huge modpacks.
 
 | | |
 |---|---|
-| Minecraft | **26.3**, **26.2**, **26.1.x** |
+| Minecraft | **26.3**, **26.2**, **26.1.x** (one jar for all of them) |
 | Loader | Fabric Loader **0.20.1+** |
 | Java | **25+** |
 | Required | [Fabric API](https://modrinth.com/mod/fabric-api), [HakuLib](https://modrinth.com/mod/hakulib) |
@@ -68,7 +68,7 @@ Settings: **Pause Menu → Splitscreen...**, or **Mod Menu → Config**. Shortcu
 
 ### پیش‌نیازها
 
-- ماینکرفت **26.3 / 26.2 / 26.1.x**، لودر Fabric **0.20.1+** و جاوا **25+**
+- ماینکرفت **26.3 / 26.2 / 26.1.x** با **یک فایل jar** برای همه، لودر Fabric **0.20.1+** و جاوا **25+**
 - مودهای ضروری: **Fabric API** و **HakuLib**
 - اختیاری: **Mod Menu** (برای دکمه‌ی تنظیمات)
 

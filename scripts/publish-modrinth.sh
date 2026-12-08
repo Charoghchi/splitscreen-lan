@@ -22,6 +22,9 @@ MOD_VERSION="$(sed -n 's/^mod_version=//p' "${ROOT}/gradle.properties")"
 HAKULIB_VERSION="$(sed -n 's/^hakulib_version=//p' "${ROOT}/gradle.properties")"
 UA="Charoghchi/splitscreen-lan/${MOD_VERSION:-0.0.0} (https://github.com/Charoghchi/splitscreen-lan)"
 MC_VERSION="$(sed -n 's/^minecraft_version=//p' "${ROOT}/gradle.properties")"
+# Since 0.3.0a one jar covers everything between MC_MIN and MC_MAX, so the upload is
+# listed for every game version in that range instead of a single one.
+UNIFIED_JAR="${UNIFIED_JAR:-1}"
 
 # Version scheme: 0.1.0a / 0.1.0a.1 (alpha), 0.2.0b (beta), anything else = release.
 detect_version_type() {
@@ -111,7 +114,9 @@ esac
 
 # ---------------------------------------------------------------- game version
 TAGS="$(curl -sS -H "User-Agent: ${UA}" "${API}/tag/game_version" || echo '[]')"
-if jq -e --arg v "${MC_VERSION}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
+if [[ "${UNIFIED_JAR}" == "1" ]]; then
+  say "Unified jar mode: the upload will be listed for every 26.1 - 26.3 game version."
+elif jq -e --arg v "${MC_VERSION}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
   say "Game version ${MC_VERSION} is available on Modrinth"
 else
   FALLBACK="$(jq -r '[.[] | select(.version | startswith("26.")) | .version] | .[0] // empty' <<< "${TAGS}" 2>/dev/null)"
@@ -136,6 +141,17 @@ expand_game_versions() { # <minecraft version> -> JSON array of Modrinth tags
     if [[ -n "${out}" && "${out}" != "[]" ]]; then printf '%s' "${out}"; return 0; fi
   fi
   printf '["%s"]' "${mc}"
+}
+
+# Every game version covered by the unified 26.1 - 26.3 jar.
+unified_game_versions() {
+  local out
+  out="$(jq -c '[ .[]
+      | select(.version == "26.1" or (.version | startswith("26.1."))
+            or .version == "26.2" or (.version | startswith("26.2."))
+            or .version == "26.3" or (.version | startswith("26.3.")))
+      | .version ]' <<< "${TAGS}" 2>/dev/null)"
+  if [[ -n "${out}" && "${out}" != "[]" ]]; then printf '%s' "${out}"; else printf '["26.1","26.2","26.3"]'; fi
 }
 
 # ---------------------------------------------------------------- categories
@@ -453,12 +469,16 @@ LIB_DEPS="$(dep "fabric-api" "required" | jq -sc '.')"
 
 for i in "${!PAIR_MC[@]}"; do
   mc="${PAIR_MC[$i]}"
-  if ! jq -e --arg v "${mc}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
-    warn "Modrinth does not list Minecraft ${mc} yet - skipping that build."
-    warn "Add the game version on https://modrinth.com/mod/${MAIN_SLUG}/settings, then re-run."
-    continue
+  if [[ "${UNIFIED_JAR}" != "1" ]]; then
+    if ! jq -e --arg v "${mc}" 'any(.[]; .version == $v)' <<< "${TAGS}" >/dev/null 2>&1; then
+      warn "Modrinth does not list Minecraft ${mc} yet - skipping that build."
+      warn "Add the game version on https://modrinth.com/mod/${MAIN_SLUG}/settings, then re-run."
+      continue
+    fi
+    gvs="$(expand_game_versions "${mc}")"
+  else
+    gvs="$(unified_game_versions)"
   fi
-  gvs="$(expand_game_versions "${mc}")"
   say "Minecraft ${mc} -> game versions ${gvs}"
 
   if [[ -n "${LIB_ID}" && -n "${PAIR_LIB[$i]:-}" ]]; then

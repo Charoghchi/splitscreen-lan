@@ -9,6 +9,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import com.splitscreenlan.compat.ClientGui;
@@ -180,37 +182,168 @@ public final class GamepadInputApplier {
         prevPerspectivePressed = state.togglePerspective;
     }
 
+    // --- Version-safe lookups -------------------------------------------------------------
+    // A running game renames every Minecraft member to intermediary names (method_xxxx /
+    // field_xxxx), so nothing here may depend on a readable name: members are picked by shape
+    // and cached once.
+
+    private static boolean miningResolved = false;
+    private static java.lang.reflect.Field hitResultField;
+    private static java.lang.reflect.Field gameModeField;
+    private static java.lang.reflect.Method continueDestroyBlockMethod;
+
     private static boolean tryContinueDestroyBlock(Minecraft client) {
+        resolveMining();
+        if (hitResultField == null || gameModeField == null || continueDestroyBlockMethod == null) {
+            return false;
+        }
         try {
-            Object hitResult = Minecraft.class.getField("hitResult").get(client);
+            Object hitResult = hitResultField.get(client);
             if (!(hitResult instanceof BlockHitResult bhr) || bhr.getType() != HitResult.Type.BLOCK) {
                 return false;
             }
-            Object gm = Minecraft.class.getField("gameMode").get(client);
-            if (gm == null) {
+            Object gameMode = gameModeField.get(client);
+            if (gameMode == null) {
                 return false;
             }
-            var m = gm.getClass().getMethod("continueDestroyBlock", bhr.getBlockPos().getClass(), bhr.getDirection().getClass());
-            Object res = m.invoke(gm, bhr.getBlockPos(), bhr.getDirection());
+            Object res = continueDestroyBlockMethod.invoke(gameMode, bhr.getBlockPos(), bhr.getDirection());
             return Boolean.TRUE.equals(res);
         } catch (Throwable ignored) {
             return false;
         }
     }
 
-    private static void disableUnfocusedFpsThrottle(Minecraft client) {
+    private static synchronized void resolveMining() {
+        if (miningResolved) {
+            return;
+        }
+        miningResolved = true;
         try {
-            Object opt = client.options.getClass().getMethod("inactivityFpsLimit").invoke(client.options);
-            Object current = opt.getClass().getMethod("get").invoke(opt);
-            if (current instanceof Enum<?> e && !"MINIMIZED".equals(e.name())) {
-                for (Object constant : e.getDeclaringClass().getEnumConstants()) {
-                    if ("MINIMIZED".equals(((Enum<?>) constant).name())) {
-                        opt.getClass().getMethod("set", Object.class).invoke(opt, constant);
+            for (java.lang.reflect.Field field : Minecraft.class.getDeclaredFields()) {
+                Class<?> type = field.getType();
+                if (hitResultField == null && HitResult.class.isAssignableFrom(type)) {
+                    field.setAccessible(true);
+                    hitResultField = field;
+                    continue;
+                }
+                if (gameModeField == null) {
+                    java.lang.reflect.Method m = findBlockBreak(type);
+                    if (m != null) {
+                        field.setAccessible(true);
+                        gameModeField = field;
+                        continueDestroyBlockMethod = m;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        SplitscreenLanClient.LOGGER.info(
+                "Mining while the window is unfocused: hitResult={}, gameMode={}, method={}",
+                hitResultField != null, gameModeField != null, continueDestroyBlockMethod != null);
+    }
+
+    /** Finds a {@code (BlockPos, Direction) -> boolean} method on the given type, whatever its name. */
+    private static java.lang.reflect.Method findBlockBreak(Class<?> owner) {
+        for (Class<?> c = owner; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Method m : c.getDeclaredMethods()) {
+                Class<?>[] p = m.getParameterTypes();
+                if (p.length == 2
+                        && p[0].isAssignableFrom(BlockPos.class)
+                        && p[1] == Direction.class
+                        && m.getReturnType() == boolean.class) {
+                    m.setAccessible(true);
+                    return m;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean fpsResolved = false;
+    private static java.lang.reflect.Field fpsField;
+    private static java.lang.reflect.Method fpsGet;
+    private static java.lang.reflect.Method fpsSet;
+    private static Object fpsMinimized;
+
+    private static void disableUnfocusedFpsThrottle(Minecraft client) {
+        if (client.options == null) {
+            return;
+        }
+        resolveFps(client);
+        try {
+            Object holder = fpsField != null ? fpsField.get(client.options) : null;
+            Object current = (fpsGet != null && holder != null)
+                    ? fpsGet.invoke(holder)
+                    : holder;
+            if (current instanceof Enum<?> e && "MINIMIZED".equals(e.name())) {
+                return;
+            }
+            if (fpsSet != null && holder != null && fpsMinimized != null) {
+                fpsSet.invoke(holder, fpsMinimized);
+            } else if (fpsField != null && fpsMinimized != null && fpsGet == null) {
+                fpsField.set(client.options, fpsMinimized);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static synchronized void resolveFps(Minecraft client) {
+        if (fpsResolved) {
+            return;
+        }
+        fpsResolved = true;
+        try {
+            Class<?> optionsType = client.options.getClass();
+            for (java.lang.reflect.Field field : optionsType.getDeclaredFields()) {
+                Class<?> type = field.getType();
+                Object direct = findEnumConstant(type, "MINIMIZED");
+                if (direct != null) {
+                    field.setAccessible(true);
+                    fpsField = field;
+                    fpsMinimized = direct;
+                    return;
+                }
+                for (java.lang.reflect.Method getter : type.getDeclaredMethods()) {
+                    if (getter.getParameterCount() != 0 || !getter.getReturnType().isEnum()) {
+                        continue;
+                    }
+                    Object constant = findEnumConstant(getter.getReturnType(), "MINIMIZED");
+                    if (constant == null) {
+                        continue;
+                    }
+                    java.lang.reflect.Method setter = null;
+                    for (java.lang.reflect.Method candidate : type.getDeclaredMethods()) {
+                        if (candidate.getParameterCount() == 1
+                                && candidate.getParameterTypes()[0] == getter.getReturnType()) {
+                            setter = candidate;
+                            break;
+                        }
+                    }
+                    if (setter != null) {
+                        field.setAccessible(true);
+                        getter.setAccessible(true);
+                        setter.setAccessible(true);
+                        fpsField = field;
+                        fpsGet = getter;
+                        fpsSet = setter;
+                        fpsMinimized = constant;
                         return;
                     }
                 }
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static Object findEnumConstant(Class<?> type, String name) {
+        if (type == null || !type.isEnum()) {
+            return null;
+        }
+        for (Object constant : type.getEnumConstants()) {
+            if (constant instanceof Enum<?> e && name.equals(e.name())) {
+                return constant;
+            }
+        }
+        return null;
     }
 }

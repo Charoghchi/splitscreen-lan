@@ -36,7 +36,7 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 
 - **Minecraft:** `26.3`, `26.2` or `26.1.x`
 - **Mod Loader:** Fabric Loader `0.20.1` or newer
-- **Dependency:** Fabric API (matching your Minecraft version) & **HakuLib** (`0.1.1b` or newer)
+- **Dependency:** Fabric API & **HakuLib** (`0.1.1b` or newer) — **one jar for 26.1.x, 26.2 and 26.3**
 - **Java:** Java `25` or newer
 
 ---
@@ -114,7 +114,7 @@ Licensed under the [MIT License](LICENSE).
 
 - **ماینکرفت:** `26.3`، `26.2` یا `26.1.x`
 - **ماد لودر:** Fabric Loader نسخه `0.20.1` یا جدیدتر
-- **وابستگی‌ها:** **Fabric API** (هم‌نسخه با ماینکرفت شما) و **HakuLib** (`0.1.1b` یا جدیدتر)
+- **وابستگی‌ها:** **Fabric API** و **HakuLib** (`0.1.1b` یا جدیدتر) — **یک فایل jar برای 26.1.x و 26.2 و 26.3**
 - **جاوا:** Java `25` یا جدیدتر
 
 ---
