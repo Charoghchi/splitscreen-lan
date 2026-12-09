@@ -95,7 +95,7 @@ public final class GamepadInputApplier {
 
     /** Makes the camera responsive at full stick deflection (was halved when the duplicate
      *  per-tick turn was removed). */
-    private static final double CAMERA_GAIN = 1.7D;
+    private static final double CAMERA_GAIN = 2.4D;
 
     /** Nanotime of the last controller input seen in this window (used to reveal the cursor lazily). */
     private static long controllerActivity = 0L;
@@ -207,10 +207,8 @@ public final class GamepadInputApplier {
         if (state.attack && !prevAttackPressed) {
             KeyMapping.click(client.options.keyAttack.getDefaultKey());
         }
-        // Continuous block mining even when this split-screen window is unfocused (mouse not grabbed)
-        if (state.attack) {
-            tryContinueDestroyBlock(client);
-        }
+        // Block mining is left entirely to vanilla (keyAttack is held down above): calling
+        // continueDestroyBlock() here as well made mining twice as fast and killed the hand swing.
         if (state.useItem && !prevUsePressed) {
             KeyMapping.click(client.options.keyUse.getDefaultKey());
         }

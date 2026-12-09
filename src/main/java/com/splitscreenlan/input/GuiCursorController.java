@@ -125,7 +125,18 @@ public final class GuiCursorController {
             return;
         }
 
+        // Only inside a loaded world, and only for the guest windows (players 2..4): the title
+        // screen, the main menu and player 1's window keep the normal mouse untouched.
+        if (client.level == null) {
+            endSession();
+            return;
+        }
+
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
+        if (slot < 1) {
+            endSession();
+            return;
+        }
         PlayerInputProfile profile = config.getProfile(slot);
         SdlGamepadManager pads = HakuLib.getGamepadManager();
 
@@ -192,10 +203,12 @@ public final class GuiCursorController {
         int width = ScreenMouseBridge.width(screen);
         int height = ScreenMouseBridge.height(screen);
 
-        // 1. Move the virtual cursor: left stick AND right stick both work (both are free in a GUI)
+        // 1. Move the virtual cursor with the left stick
         double sensitivity = profile.getLookSensitivity();
-        double stickX = clampUnit(state.lookDeltaX / 6.0D - state.moveStrafe * sensitivity);
-        double stickY = clampUnit(state.lookDeltaY / 6.0D - state.moveForward * sensitivity);
+        // Only the LEFT stick moves the cursor - the right stick stays dedicated to the camera
+        // and to D-pad style navigation, exactly like the console layout.
+        double stickX = clampUnit(-state.moveStrafe * sensitivity);
+        double stickY = clampUnit(-state.moveForward * sensitivity);
         cursorX += stickX * CURSOR_PIXELS_PER_SECOND * dt;
         cursorY += stickY * CURSOR_PIXELS_PER_SECOND * dt;
         cursorX = Math.max(0.0D, Math.min(width - 1.0D, cursorX));

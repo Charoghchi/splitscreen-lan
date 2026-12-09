@@ -169,7 +169,17 @@ public final class LanSplitscreenBridge {
      */
     private static List<Method> publishCandidates(IntegratedServer server) {
         List<Method> candidates = new ArrayList<>();
-        for (Method method : server.getClass().getMethods()) {
+        // Public methods first, then declared methods up the hierarchy: a version may hide the
+        // publish call behind a non-public method or move it into a superclass / interface.
+        List<Method> all = new ArrayList<>(List.of(server.getClass().getMethods()));
+        for (Class<?> c = server.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Method declared : c.getDeclaredMethods()) {
+                if (!all.contains(declared)) {
+                    all.add(declared);
+                }
+            }
+        }
+        for (Method method : all) {
             if (Modifier.isStatic(method.getModifiers()) || method.isSynthetic() || method.isBridge()) {
                 continue;
             }
@@ -190,6 +200,10 @@ public final class LanSplitscreenBridge {
                 }
             }
             if (gameType && port && onlyKnownTypes) {
+                try {
+                    method.setAccessible(true);
+                } catch (Throwable ignored) {
+                }
                 candidates.add(method);
             }
         }
