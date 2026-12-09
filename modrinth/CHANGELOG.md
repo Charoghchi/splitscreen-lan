@@ -14,6 +14,14 @@ half of full controller support: **a controller player no longer needs a mouse.*
 
 ### Added
 
+- **The controller cursor only shows up when you use the controller.** Menus, the title screen and the
+  desktop keep the normal mouse hand until you press a button on the pad; touching the real mouse gives
+  control straight back.
+- **Both sticks move the cursor.** Left stick and right stick both work in menus (and the cursor is
+  faster than before).
+- **Smooth camera.** The view used to be rotated twice per tick - once at 20 TPS and once per frame -
+  which is exactly why it felt slow and blocky. Only the per-frame pass is left, with a higher gain, and
+  the stick is now read on every frame instead of every tick.
 - **Virtual mouse for controller players.** Open any menu - inventory, pause, chat-free screens, even this
   mod's own settings - and the right stick moves a soft cursor that the mod draws itself:
   - **A / Cross** left click (hold and move to drag stacks), **X / Square** right click (split stacks),

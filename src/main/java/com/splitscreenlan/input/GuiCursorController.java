@@ -27,9 +27,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class GuiCursorController {
     /** Scaled GUI pixels per second at full right-stick deflection with 1.0 sensitivity. */
-    private static final double CURSOR_PIXELS_PER_SECOND = 620.0D;
-    /** Look unit → pixels factor. look delta is rx * sensitivity * 6.0 per tick. */
-    private static final double PIXELS_PER_LOOK_UNIT = CURSOR_PIXELS_PER_SECOND / (6.0D * 20.0D);
+    private static final double CURSOR_PIXELS_PER_SECOND = 760.0D;
     private static final long SCROLL_REPEAT_NANOS = 110_000_000L;
     private static final long QUICK_MOVE_REPEAT_NANOS = 260_000_000L;
     private static final long FRAME_FRESH_NANOS = 250_000_000L;
@@ -58,6 +56,7 @@ public final class GuiCursorController {
     private static boolean hintShown;
     private static boolean hardwarePointerHidden;
     private static boolean physicalMouseSeen;
+    private static boolean activitySeen;
     private static Screen lastGateScreen;
     private static final InputState GUI_STATE = new InputState();
     private static int lastRealMouseX = Integer.MIN_VALUE;
@@ -164,17 +163,41 @@ public final class GuiCursorController {
 
         detectPhysicalMouse(realMouseX, realMouseY);
 
+        // The real mouse takes over again: hand control back and stay quiet until the pad is used.
+        if (physicalMouseSeen) {
+            physicalMouseSeen = false;
+            activitySeen = false;
+            lastRealMouseX = Integer.MIN_VALUE;
+            lastRealMouseY = Integer.MIN_VALUE;
+            releaseButtons();
+            setPointerHidden(false, true);
+            return;
+        }
+
         // Fresh, frame-rate poll of the pad so the cursor stays smooth and never depends on
         // the router (which does not poll keyboard/mouse-configured slots at all).
         pads.pollDevice(device, profile.getDeadzone(), profile.getLookSensitivity(), profile.isInvertY(), GUI_STATE);
         InputState state = GUI_STATE;
 
+        // The controller cursor only appears once a controller button is actually pressed, so
+        // menus, the title screen and the desktop keep the normal mouse until then.
+        if (hasButtonActivity(state)) {
+            activitySeen = true;
+        }
+        if (!activitySeen) {
+            setPointerHidden(false, false);
+            return;
+        }
+
         int width = ScreenMouseBridge.width(screen);
         int height = ScreenMouseBridge.height(screen);
 
-        // 1. Move the virtual cursor with the right stick (smooth, frame-rate independent)
-        cursorX += state.lookDeltaX * PIXELS_PER_LOOK_UNIT * 20.0D * dt;
-        cursorY += state.lookDeltaY * PIXELS_PER_LOOK_UNIT * 20.0D * dt;
+        // 1. Move the virtual cursor: left stick AND right stick both work (both are free in a GUI)
+        double sensitivity = profile.getLookSensitivity();
+        double stickX = clampUnit(state.lookDeltaX / 6.0D - state.moveStrafe * sensitivity);
+        double stickY = clampUnit(state.lookDeltaY / 6.0D - state.moveForward * sensitivity);
+        cursorX += stickX * CURSOR_PIXELS_PER_SECOND * dt;
+        cursorY += stickY * CURSOR_PIXELS_PER_SECOND * dt;
         cursorX = Math.max(0.0D, Math.min(width - 1.0D, cursorX));
         cursorY = Math.max(0.0D, Math.min(height - 1.0D, cursorY));
 
@@ -182,8 +205,12 @@ public final class GuiCursorController {
         ScreenMouseBridge.move(screen, cursorX, cursorY);
 
         boolean leftHeld = !suppressed && (pads.isButtonPressed(device, profile.getBinding("cursor_click", 0))
+                || pads.isButtonPressed(device, 0)
+                || state.jump
                 || state.attack);
-        boolean rightHeld = !suppressed && pads.isButtonPressed(device, profile.getBinding("cursor_right_click", 2));
+        boolean rightHeld = !suppressed && (pads.isButtonPressed(device, profile.getBinding("cursor_right_click", 2))
+                || pads.isButtonPressed(device, 2)
+                || state.swapOffhand);
 
         // 2. Left click / hold / drag
         if (leftHeld && !leftDown) {
@@ -192,8 +219,8 @@ public final class GuiCursorController {
             pressX = 0.0D;
             pressY = 0.0D;
         } else if (leftHeld) {
-            pressX += state.lookDeltaX * PIXELS_PER_LOOK_UNIT * 20.0D * dt;
-            pressY += state.lookDeltaY * PIXELS_PER_LOOK_UNIT * 20.0D * dt;
+            pressX += stickX * CURSOR_PIXELS_PER_SECOND * dt;
+            pressY += stickY * CURSOR_PIXELS_PER_SECOND * dt;
             ScreenMouseBridge.drag(screen, cursorX, cursorY, 0, pressX, pressY);
         } else if (leftDown) {
             ScreenMouseBridge.release(screen, cursorX, cursorY, 0);
@@ -214,10 +241,12 @@ public final class GuiCursorController {
         // 4. Scroll with LB / RB (lists, creative tabs, hovered slot stack)
         if (!suppressed) {
             int scrollDir = 0;
-            if (pads.isButtonPressed(device, profile.getBinding("scroll_up", 10))) {
+            if (pads.isButtonPressed(device, profile.getBinding("scroll_up", 10))
+                    || pads.isButtonPressed(device, 10)) {
                 scrollDir += 1;
             }
-            if (pads.isButtonPressed(device, profile.getBinding("scroll_down", 9))) {
+            if (pads.isButtonPressed(device, profile.getBinding("scroll_down", 9))
+                    || pads.isButtonPressed(device, 9)) {
                 scrollDir -= 1;
             }
             if (scrollDir != 0) {
@@ -230,7 +259,7 @@ public final class GuiCursorController {
             }
 
             // 5. Quick move (console "shift click") with L3
-            if (pads.isButtonPressed(device, profile.getBinding("quick_move", 7))
+            if ((pads.isButtonPressed(device, profile.getBinding("quick_move", 7)) || pads.isButtonPressed(device, 7))
                     && (lastQuickMoveNanos == 0L || now - lastQuickMoveNanos >= QUICK_MOVE_REPEAT_NANOS)) {
                 ScreenMouseBridge.quickMove(screen);
                 lastQuickMoveNanos = now;
@@ -241,7 +270,7 @@ public final class GuiCursorController {
         }
 
         // 6. Hide the hardware pointer while a controller owns this window's cursor
-        setPointerHidden(!physicalMouseSeen, true);
+        setPointerHidden(true, true);
 
         // 7. Draw the cursor on top of the screen
         if (graphics != null) {
@@ -262,6 +291,7 @@ public final class GuiCursorController {
         lastScrollNanos = 0L;
         lastQuickMoveNanos = 0L;
         physicalMouseSeen = false;
+        activitySeen = false;
         lastRealMouseX = Integer.MIN_VALUE;
         lastRealMouseY = Integer.MIN_VALUE;
         cursorX = ScreenMouseBridge.width(screen) / 2.0D;
@@ -314,6 +344,17 @@ public final class GuiCursorController {
             // Someone is using a real mouse in this window: never hide their pointer.
             physicalMouseSeen = true;
         }
+    }
+
+    /** True when any configured controller button is held - used to reveal the cursor lazily. */
+    private static boolean hasButtonActivity(InputState state) {
+        return state.jump || state.sneak || state.swapOffhand || state.openInventory
+                || state.dropItem || state.togglePerspective || state.pauseMenu
+                || state.attack || state.useItem || state.sprint;
+    }
+
+    private static double clampUnit(double value) {
+        return Math.max(-1.0D, Math.min(1.0D, value));
     }
 
     private static void setPointerHidden(boolean hide, boolean reassert) {

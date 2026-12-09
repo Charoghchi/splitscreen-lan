@@ -30,6 +30,11 @@ public final class SplitscreenLanClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         LOGGER.info("Initializing Splitscreen LAN (client, Fabric 26.x)...");
+        LOGGER.info("Runtime: Splitscreen LAN {} / HakuLib {} / Minecraft {} / Fabric API {}",
+                modVersion(MOD_ID),
+                modVersion("hakulib"),
+                modVersion("minecraft"),
+                modVersion("fabric-api"));
 
         configManager = new ConfigManager();
         SplitscreenConfig config = configManager.load();
@@ -39,6 +44,7 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         viewportManager = new ViewportManager(config);
         inputRouter = new InputRouter(config);
         sessionManager = new SplitscreenSessionManager(config, viewportManager, inputRouter);
+        LOGGER.info("Screen bridge: {}", com.splitscreenlan.compat.ClientGui.describe());
         SplitscreenKeybinds.register();
         SplitscreenOverlayRenderer.register();
         OptionsScreenIntegration.register();
@@ -55,6 +61,17 @@ public final class SplitscreenLanClient implements ClientModInitializer {
                 config.getPlayerCount(),
                 config.getLayoutMode()
         );
+    }
+
+    private static String modVersion(String id) {
+        try {
+            return net.fabricmc.loader.api.FabricLoader.getInstance()
+                    .getModContainer(id)
+                    .map(container -> container.getMetadata().getVersion().getFriendlyString())
+                    .orElse("absent");
+        } catch (Throwable t) {
+            return "unknown";
+        }
     }
 
     public static ConfigManager getConfigManager() {

@@ -1,5 +1,6 @@
 package com.splitscreenlan.input;
 
+import com.haku.hakulib.HakuLib;
 import com.haku.hakulib.input.InputState;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.config.InputDeviceType;
@@ -41,6 +42,14 @@ public final class GamepadInputApplier {
      * using real frame delta-time so camera aiming is silky-smooth instead of 20 TPS stepped.
      */
     public static void applySmoothFrameLook(Minecraft client, InputRouter inputRouter) {
+        try {
+            applySmoothFrameLookUnguarded(client, inputRouter);
+        } catch (Throwable t) {
+            warnOnce("camera look", t);
+        }
+    }
+
+    private static void applySmoothFrameLookUnguarded(Minecraft client, InputRouter inputRouter) {
         long now = System.nanoTime();
         if (lastFrameNanos == 0L) {
             lastFrameNanos = now;
@@ -58,19 +67,65 @@ public final class GamepadInputApplier {
 
         int slot = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot();
         PlayerInputProfile profile = SplitscreenLanClient.getConfig().getProfile(slot);
-        if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL) {
+        if (profile.getDeviceType() != InputDeviceType.GAMEPAD_SDL || profile.getSdlDeviceIndex() < 0) {
             return;
         }
 
-        InputState state = inputRouter.getState(slot);
-        if (Math.abs(state.lookDeltaX) > 0.0001f || Math.abs(state.lookDeltaY) > 0.0001f) {
-            // Scale 20 TPS look delta smoothly across actual frame delta-time (20.0 * dtSeconds)
-            double scale = dtSeconds * 20.0;
-            client.player.turn(state.lookDeltaX * scale, state.lookDeltaY * scale);
+        // Poll the pad for THIS frame: reusing the 20 TPS snapshot makes the camera step twice
+        // per tick and feel blocky, no matter how small the frame delta is.
+        HakuLib.getGamepadManager().pollDevice(
+                profile.getSdlDeviceIndex(),
+                profile.getDeadzone(),
+                profile.getLookSensitivity(),
+                profile.isInvertY(),
+                FRAME_LOOK_STATE);
+
+        float lookX = FRAME_LOOK_STATE.lookDeltaX;
+        float lookY = FRAME_LOOK_STATE.lookDeltaY;
+        if (Math.abs(lookX) > 0.0001f || Math.abs(lookY) > 0.0001f) {
+            double scale = dtSeconds * 20.0 * CAMERA_GAIN;
+            client.player.turn(lookX * scale, lookY * scale);
+            controllerActivity = now;
+        }
+        if (FRAME_LOOK_STATE.jump || FRAME_LOOK_STATE.attack || FRAME_LOOK_STATE.useItem
+                || FRAME_LOOK_STATE.openInventory || FRAME_LOOK_STATE.pauseMenu || FRAME_LOOK_STATE.sneak) {
+            controllerActivity = now;
         }
     }
 
+    /** Makes the camera responsive at full stick deflection (was halved when the duplicate
+     *  per-tick turn was removed). */
+    private static final double CAMERA_GAIN = 1.7D;
+
+    /** Nanotime of the last controller input seen in this window (used to reveal the cursor lazily). */
+    private static long controllerActivity = 0L;
+    private static final InputState FRAME_LOOK_STATE = new InputState();
+
+    public static boolean hasRecentControllerActivity(long withinNanos) {
+        return controllerActivity != 0L && (System.nanoTime() - controllerActivity) < withinNanos;
+    }
+
     public static void applyToActiveSlot(Minecraft client, InputRouter inputRouter) {
+        try {
+            applyToActiveSlotUnguarded(client, inputRouter);
+        } catch (Throwable t) {
+            warnOnce("controller input", t);
+        }
+    }
+
+    private static boolean warned = false;
+
+    private static void warnOnce(String what, Throwable t) {
+        if (warned) {
+            return;
+        }
+        warned = true;
+        SplitscreenLanClient.LOGGER.warn(
+                "Splitscreen LAN {} is unsupported on this Minecraft version and has been disabled: {}",
+                what, t.toString());
+    }
+
+    private static void applyToActiveSlotUnguarded(Minecraft client, InputRouter inputRouter) {
         SplitscreenConfig config = SplitscreenLanClient.getConfig();
         if (!config.isSplitscreenEnabled()) {
             return;
@@ -123,10 +178,8 @@ public final class GamepadInputApplier {
         prevPausePressed = state.pauseMenu;
         prevBackPressed = state.sneak;
 
-        // Camera look (Right Stick)
-        if (Math.abs(state.lookDeltaX) > 0.001f || Math.abs(state.lookDeltaY) > 0.001f) {
-            player.turn(state.lookDeltaX, state.lookDeltaY);
-        }
+        // Camera look is applied every render frame in applySmoothFrameLook(); turning here as
+        // well made the view slow and blocky (once per tick on top of the smooth pass).
 
         // Hotbar cycling (LB / RB) with small debounce so one press moves 1 slot
         if (hotbarCooldownTicks > 0) {

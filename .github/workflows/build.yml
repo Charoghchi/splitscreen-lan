@@ -78,12 +78,16 @@ jobs:
         with:
           gradle-version: '9.9.3'
 
+      # Compiled against the OLDEST supported version on purpose: intermediary names are
+      # assigned once and never change, so a jar remapped with the 26.1.x mappings still
+      # resolves correctly on 26.2 and 26.3, while a 26.3-built jar may use ids that the
+      # older versions do not have yet (that is what broke 26.2 / 26.1.x).
       - name: Build the single 26.1 - 26.3 JAR pair
         run: |
           set -o pipefail
           gradle build \
-            -Pminecraft_version="26.3" \
-            -Pfabric_api_version="0.169.0+26.3" \
+            -Pminecraft_version="26.1.2" \
+            -Pfabric_api_version="0.155.4+26.1.2" \
             -Pmc_predicate=">=26.1 <26.4" 2>&1 | tee /tmp/bundle.log
 
       - name: Collect the JARs

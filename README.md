@@ -47,7 +47,7 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 - **`F8`** — Toggle Splitscreen ON / OFF
 - **`F9`** — Cycle Splitscreen Layout
 - **`F10`** — Open Splitscreen Settings
-- **In menus (controller players):** right stick = cursor, **A** click, **X** right click, **LB/RB** scroll, **L3** quick move, **B/Start** close.
+- **In menus (controller players):** left **or** right stick = cursor (appears as soon as you press a pad button), **A** click, **X** right click, **LB/RB** scroll, **L3** quick move, **B/Start** close. The system pointer is hidden only while the pad is in use.
 
 Settings are automatically saved to `config/splitscreen-lan.json`.
 
@@ -125,7 +125,7 @@ Licensed under the [MIT License](LICENSE).
 - **`F8`** — فعال / غیرفعال‌سازی سریع Splitscreen
 - **`F9`** — تغییر چیدمان صفحه (Layout)
 - **`F10`** — باز کردن صفحه تنظیمات مود
-- **داخل منوها (برای بازیکن دسته‌ای):** استیک راست = نشانگر، **A** کلیک، **X** کلیک راست، **LB/RB** اسکرول، **L3** انتقال سریع، **B/Start** بستن منو.
+- **داخل منوها (برای بازیکن دسته‌ای):** استیک چپ **یا** راست = نشانگر (به‌محض زدن یک دکمهٔ دسته ظاهر می‌شود)، **A** کلیک، **X** کلیک راست، **LB/RB** اسکرول، **L3** انتقال سریع، **B/Start** بستن منو. نشانگر سیستم فقط وقتی دسته در حال استفاده است پنهان می‌شود.
 
 تنظیمات به صورت خودکار در فایل `config/splitscreen-lan.json` ذخیره می‌شوند.
 

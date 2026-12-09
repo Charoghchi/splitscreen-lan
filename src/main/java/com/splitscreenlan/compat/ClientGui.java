@@ -79,7 +79,8 @@ public final class ClientGui {
                     guiField = field;
                     guiSetScreen = setter;
                     guiScreen = getter;
-                    SplitscreenLanClient.LOGGER.debug("Resolved GUI holder by shape: {}", type.getSimpleName());
+                    SplitscreenLanClient.LOGGER.info("Screen access: GUI holder resolved by shape ({})",
+                            type.getSimpleName());
                     break;
                 }
             }
@@ -102,6 +103,17 @@ public final class ClientGui {
                 }
             }
         }
+    }
+
+    /** Human readable summary, logged once so version problems are visible in latest.log. */
+    public static String describe() {
+        resolve();
+        return "guiHolder=" + (guiField != null ? guiField.getType().getSimpleName() : "none")
+                + " guiSetScreen=" + (guiSetScreen != null)
+                + " guiGetScreen=" + (guiScreen != null)
+                + " clientSetScreen=" + (clientSetScreen != null)
+                + " clientGetScreen=" + (clientGetScreen != null)
+                + " clientScreenField=" + (clientScreenField != null);
     }
 
     private static Class<?> guiFieldType() {
