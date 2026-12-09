@@ -3,6 +3,15 @@
 Third alpha, focused on the one thing that kept breaking: getting guests into the world - plus the first
 half of full controller support: **a controller player no longer needs a mouse.**
 
+### HakuLib 0.1.1b — first official release
+
+The shared library behind this mod is now its own project. HakuLib holds the parts that are not
+split-screen specific: universal SDL3 controller support (standard pads + generic joysticks, with
+background input and raw button access), borderless window layout, pointer hiding, JSON config
+storage and viewport math. Client only, **no Mixins**, MIT, **one jar for 26.1.x / 26.2 / 26.3**.
+Grab it from [modrinth.com/mod/hakulib](https://modrinth.com/mod/hakulib) — `0.3.0a` requires
+**0.1.1b or newer**.
+
 ### One jar for every version
 
 - **Minecraft stays one file.** 26.1.x, 26.2 and 26.3 now share a single `splitscreen-lan` jar (and a
