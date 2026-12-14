@@ -53,8 +53,30 @@ public final class SplitscreenOverlayRenderer {
                 ? profile.getPlayerName()
                 : ("P" + (slotIndex + 1));
 
-        // Clean top-left player name with drop shadow (Horizon style)
-        graphics.text(client.font, Component.literal(displayName), 6, 6, 0xFFFFFFFF, true);
+        // Each player owns a colour, so a four-window setup is readable at a glance: the name sits
+        // on a dark chip with a coloured edge, and the same colour can be matched to the settings
+        // screen and the controller prompt.
+        int accent = playercolor(slotIndex);
+        int textWidth = client.font.width(displayName);
+        int chipX = 4;
+        int chipY = 4;
+        int chipRight = chipX + 4 + textWidth + 6;
+        int chipBottom = chipY + 12;
+        graphics.fill(chipX, chipY, chipRight, chipBottom, 0x99101010);
+        graphics.fill(chipX, chipY, chipX + 2, chipBottom, accent);
+        graphics.text(client.font, Component.literal(displayName), chipX + 6, chipY + 2, accent, true);
+    }
+
+    /** Slot accent colours, tuned to stay readable on grass, stone and netherrack alike. */
+    private static final int[] PLAYER_COLORS = {
+            0xFF8BD450, // P1 sage
+            0xFFFFC04D, // P2 saffron
+            0xFF5FD3C4, // P3 teal
+            0xFFF27A93  // P4 rose
+    };
+
+    private static int playercolor(int slotIndex) {
+        return PLAYER_COLORS[Math.floorMod(slotIndex, PLAYER_COLORS.length)];
     }
 
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {
