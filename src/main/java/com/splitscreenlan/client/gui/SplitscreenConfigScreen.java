@@ -3,6 +3,7 @@ package com.splitscreenlan.client.gui;
 import com.haku.hakulib.input.SdlGamepadManager;
 import com.splitscreenlan.SplitscreenLanClient;
 import com.splitscreenlan.client.SplitscreenWindowController;
+import com.splitscreenlan.client.render.PlayerColors;
 import com.splitscreenlan.config.InputDeviceType;
 import com.splitscreenlan.config.PlayerInputProfile;
 import com.splitscreenlan.config.SplitscreenConfig;
@@ -238,7 +239,10 @@ public final class SplitscreenConfigScreen extends Screen {
 
     public static Component playerDeviceLabel(int playerIndex, PlayerInputProfile profile, SdlGamepadManager manager) {
         String deviceName = resolveActiveDeviceName(profile, manager);
-        return Component.literal("P" + (playerIndex + 1) + ": " + deviceName);
+        // The slot number carries that player's colour, so it matches their window in game.
+        Component slot = Component.literal("P" + (playerIndex + 1))
+                .withStyle(style -> style.withColor(PlayerColors.accent(playerIndex)));
+        return slot.append(Component.literal(": " + deviceName));
     }
 
     public static String resolveActiveDeviceName(PlayerInputProfile profile, SdlGamepadManager manager) {

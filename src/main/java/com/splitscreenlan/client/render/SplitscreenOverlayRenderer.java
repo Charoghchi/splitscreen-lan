@@ -56,7 +56,7 @@ public final class SplitscreenOverlayRenderer {
         // Each player owns a colour, so a four-window setup is readable at a glance: the name sits
         // on a dark chip with a coloured edge, and the same colour can be matched to the settings
         // screen and the controller prompt.
-        int accent = playercolor(slotIndex);
+        int accent = PlayerColors.accent(slotIndex);
         int textWidth = client.font.width(displayName);
         int chipX = 4;
         int chipY = 4;
@@ -67,22 +67,13 @@ public final class SplitscreenOverlayRenderer {
         graphics.text(client.font, Component.literal(displayName), chipX + 6, chipY + 2, accent, true);
     }
 
-    /** Slot accent colours, tuned to stay readable on grass, stone and netherrack alike. */
-    private static final int[] PLAYER_COLORS = {
-            0xFF8BD450, // P1 sage
-            0xFFFFC04D, // P2 saffron
-            0xFF5FD3C4, // P3 teal
-            0xFFF27A93  // P4 rose
-    };
-
-    private static int playercolor(int slotIndex) {
-        return PLAYER_COLORS[Math.floorMod(slotIndex, PLAYER_COLORS.length)];
-    }
 
     private static void renderJoinPrompt(GuiGraphicsExtractor graphics, Minecraft client, String deviceName) {
         int guiW = graphics.guiWidth();
         Component title = Component.translatable("prompt.splitscreen-lan.join_title", deviceName);
         boolean isPlayStation = isPlayStationController(deviceName);
+        // The controller is about to take the next free slot, so the panel wears that player's colour.
+        int joinAccent = PlayerColors.accent(SplitscreenLanClient.getConfig().getPlayerCount());
 
         String yesText = "Yes";
         String noText = "No";
@@ -98,7 +89,7 @@ public final class SplitscreenOverlayRenderer {
 
         // Sleek dark panel with green top accent
         graphics.fill(x, y, x + w, y + h, 0xCC121212);
-        graphics.fill(x, y, x + w, y + 1, 0xFF55FF55);
+        graphics.fill(x, y, x + w, y + 1, joinAccent);
         graphics.centeredText(client.font, title, guiW / 2, y + 6, 0xFFFFFFFF);
 
         int rowX = (guiW - actionsRowW) / 2;
@@ -111,7 +102,7 @@ public final class SplitscreenOverlayRenderer {
         } else {
             drawPixelButtonIcon(graphics, rowX, iconY, 0xFF2ECC71, "A");
         }
-        graphics.text(client.font, Component.literal(yesText), rowX + 15, textY, 0xFFAAFFAA, true);
+        graphics.text(client.font, Component.literal(yesText), rowX + 15, textY, joinAccent, true);
 
         // Cancel icon (PS Red Circle or Xbox Red B)
         int cancelX = rowX + 15 + yesW + 16;
