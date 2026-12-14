@@ -163,9 +163,16 @@ public final class LanSplitscreenBridge {
         } catch (Throwable ignored) {
         }
 
-        publish.invoke(server, args);
-        SplitscreenLanClient.LOGGER.info("[splitscreen-lan] called {}({}) for port {}",
-                publish.getName(), describeParams(publish), port);
+        try {
+            publish.invoke(server, args);
+            SplitscreenLanClient.LOGGER.info("[splitscreen-lan] called {}({}) for port {}",
+                    publish.getName(), describeParams(publish), port);
+        } catch (Throwable t) {
+            Throwable cause = t.getCause() != null ? t.getCause() : t;
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] {}({}) threw {}: {}",
+                    publish.getName(), describeParams(publish),
+                    cause.getClass().getSimpleName(), cause.getMessage());
+        }
     }
 
     private static Method findPublishMethod(IntegratedServer server) {
