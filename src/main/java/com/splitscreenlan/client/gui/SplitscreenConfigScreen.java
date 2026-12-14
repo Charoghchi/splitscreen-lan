@@ -239,10 +239,9 @@ public final class SplitscreenConfigScreen extends Screen {
 
     public static Component playerDeviceLabel(int playerIndex, PlayerInputProfile profile, SdlGamepadManager manager) {
         String deviceName = resolveActiveDeviceName(profile, manager);
-        // The slot number carries that player's colour, so it matches their window in game.
-        Component slot = Component.literal("P" + (playerIndex + 1))
+        // The row carries that player's colour, so it matches their window and name chip in game.
+        return Component.literal("P" + (playerIndex + 1) + ": " + deviceName)
                 .withStyle(style -> style.withColor(PlayerColors.accent(playerIndex)));
-        return slot.append(Component.literal(": " + deviceName));
     }
 
     public static String resolveActiveDeviceName(PlayerInputProfile profile, SdlGamepadManager manager) {
