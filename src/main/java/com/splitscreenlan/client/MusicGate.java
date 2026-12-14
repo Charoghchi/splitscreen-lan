@@ -15,7 +15,7 @@ import net.minecraft.sounds.SoundSource;
 public final class MusicGate {
 
     private static boolean muted = false;
-    private static float savedVolume = -1.0f;
+    private static double savedVolume = -1.0d;
 
     private MusicGate() {
     }
@@ -27,14 +27,14 @@ public final class MusicGate {
         boolean isGuest = SplitscreenLanClient.getSessionManager().getUdpCoordinator().getAssignedSlot() > 0
                 && SplitscreenLanClient.getConfig().isSplitscreenEnabled();
 
-        OptionInstance<Float> music = client.options.getSoundSourceOptionInstance(SoundSource.MUSIC);
+        OptionInstance<Double> music = client.options.getSoundSourceOptionInstance(SoundSource.MUSIC);
         if (music == null) {
             return;
         }
 
         if (isGuest && !muted) {
             savedVolume = music.get();
-            music.set(0.0f);
+            music.set(0.0d);
             muted = true;
             SplitscreenLanClient.LOGGER.info("[splitscreen-lan] guest window: music muted (host keeps the soundtrack)");
         } else if (!isGuest && muted) {
@@ -52,11 +52,11 @@ public final class MusicGate {
         unmute(client.options.getSoundSourceOptionInstance(SoundSource.MUSIC));
     }
 
-    private static void unmute(OptionInstance<Float> music) {
+    private static void unmute(OptionInstance<Double> music) {
         muted = false;
-        if (music != null && savedVolume >= 0.0f) {
+        if (music != null && savedVolume >= 0.0d) {
             music.set(savedVolume);
         }
-        savedVolume = -1.0f;
+        savedVolume = -1.0d;
     }
 }
