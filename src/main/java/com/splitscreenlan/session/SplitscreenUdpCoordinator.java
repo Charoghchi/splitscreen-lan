@@ -168,6 +168,19 @@ public final class SplitscreenUdpCoordinator {
         return discoveredLanPort;
     }
 
+    /**
+     * Slots of the peers currently visible on the loopback network, so callers can tell *which*
+     * window is missing instead of only how many there are.
+     */
+    public java.util.Set<Integer> getPeerSlots() {
+        pruneStalePeers();
+        java.util.Set<Integer> slots = new java.util.HashSet<>();
+        for (PeerInfo peer : peers.values()) {
+            slots.add(peer.slot());
+        }
+        return slots;
+    }
+
     public int getActivePeerCount() {
         pruneStalePeers();
         return peers.size();

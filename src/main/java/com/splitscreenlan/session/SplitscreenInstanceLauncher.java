@@ -34,6 +34,17 @@ public final class SplitscreenInstanceLauncher {
         return false;
     }
 
+    /**
+     * Kills the child process for one slot, if it is still alive. Used when a guest window never
+     * connects and the slot has to be rolled back.
+     */
+    public static void stopSlot(int targetSlot) {
+        Process process = ACTIVE_CHILD_PROCESSES.remove(targetSlot);
+        if (process != null && process.isAlive()) {
+            process.destroy();
+        }
+    }
+
     public static void stopAllChildProcesses() {
         for (Map.Entry<Integer, Process> entry : ACTIVE_CHILD_PROCESSES.entrySet()) {
             Process p = entry.getValue();

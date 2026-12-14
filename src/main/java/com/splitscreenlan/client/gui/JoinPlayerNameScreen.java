@@ -105,7 +105,13 @@ public final class JoinPlayerNameScreen extends Screen {
             SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] guest window not launched: world is not published to LAN");
             return;
         }
-        SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
+        boolean launched = SplitscreenInstanceLauncher.launchPlayerInstance(targetSlot, profile, lanPort);
+        if (launched) {
+            // If this window never connects, the slot is rolled back automatically.
+            com.splitscreenlan.session.GuestLaunchWatchdog.watch(targetSlot);
+        } else {
+            com.splitscreenlan.session.GuestLaunchWatchdog.abortNow(this.minecraft, targetSlot, "launcher refused to start the window");
+        }
 
         if (this.minecraft != null) {
             if (this.minecraft.player != null) {

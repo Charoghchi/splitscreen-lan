@@ -56,6 +56,9 @@ public final class SplitscreenKeybinds {
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(SplitscreenKeybinds::onClientTick);
+        // Guest windows borrow the player's music setting in memory; give it back on shutdown.
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
+                .register(MusicGate::restore);
     }
 
     private static void onClientTick(Minecraft client) {
@@ -130,5 +133,9 @@ public final class SplitscreenKeybinds {
 
         // Re-tiles this instance whenever a peer window opens or closes.
         SplitscreenWindowController.tick(client);
+        // One soundtrack per screen: only the host window plays music.
+        MusicGate.tick(client);
+        // Rolls back a guest slot whose window never managed to connect.
+        com.splitscreenlan.session.GuestLaunchWatchdog.tick(client);
     }
 }
