@@ -7,6 +7,9 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.util.HttpUtil;
 import net.minecraft.world.level.GameType;
 
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+
 /**
  * Publishes the integrated singleplayer world to LAN and hands the loopback address to guest
  * windows.
@@ -119,9 +122,7 @@ public final class LanSplitscreenBridge {
         // The publish call mutates server state, so it belongs on the server thread.
         server.execute(() -> {
             try {
-                GameType gameType = server.getDefaultGameType();
-                server.publishServer(gameType, false, port);
-                SplitscreenLanClient.LOGGER.info("[splitscreen-lan] world published to LAN on {}:{}", this.lanHost, port);
+                invokePublish(server, port);
             } catch (Throwable t) {
                 SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] publishing to LAN failed: {}: {}",
                         t.getClass().getSimpleName(), t.getMessage());
@@ -131,6 +132,142 @@ public final class LanSplitscreenBridge {
             }
         });
         return port;
+    }
+
+    /**
+     * Calls the game's own "open to LAN" method without depending on its exact signature.
+     *
+     * <p>26.x replaced the old {@code (GameType, boolean, int)} publish call with one that takes a
+     * multiplayer scope enum, and 26.1 / 26.2 / 26.3 do not necessarily agree with each other. The
+     * method is therefore located by shape and its arguments are filled per parameter type: an enum
+     * becomes the most permissive scope, a {@code GameType} becomes the world's default, a boolean
+     * becomes {@code allowCommands = false}, and the int is the port.</p>
+     */
+    private void invokePublish(IntegratedServer server, int port) {
+        Method publish = findPublishMethod(server);
+        if (publish == null) {
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] no publish method found on {}",
+                    server.getClass().getName());
+            return;
+        }
+
+        Object[] args = buildArguments(publish, server, port);
+        if (args == null) {
+            SplitscreenLanClient.LOGGER.warn("[splitscreen-lan] cannot build arguments for {}({})",
+                    publish.getName(), describeParams(publish));
+            return;
+        }
+
+        try {
+            publish.setAccessible(true);
+        } catch (Throwable ignored) {
+        }
+
+        publish.invoke(server, args);
+        SplitscreenLanClient.LOGGER.info("[splitscreen-lan] called {}({}) for port {}",
+                publish.getName(), describeParams(publish), port);
+    }
+
+    private static Method findPublishMethod(IntegratedServer server) {
+        Method byName = null;
+        Method byShape = null;
+        for (Method method : server.getClass().getMethods()) {
+            if (Modifier.isStatic(method.getModifiers()) || method.isSynthetic() || method.isBridge()) {
+                continue;
+            }
+            if (method.getParameterCount() < 2 || method.getParameterCount() > 3) {
+                continue;
+            }
+            if (!hasPortParameter(method)) {
+                continue;
+            }
+            if (method.getName().equals("publishServer")) {
+                byName = method;
+                break;
+            }
+            if (byShape == null && hasScopeParameter(method)) {
+                byShape = method;
+            }
+        }
+        return byName != null ? byName : byShape;
+    }
+
+    private static boolean hasPortParameter(Method method) {
+        for (Class<?> type : method.getParameterTypes()) {
+            if (type == int.class || type == Integer.class) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasScopeParameter(Method method) {
+        for (Class<?> type : method.getParameterTypes()) {
+            if (type == GameType.class || type.isEnum()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Object[] buildArguments(Method method, IntegratedServer server, int port) {
+        Class<?>[] params = method.getParameterTypes();
+        Object[] args = new Object[params.length];
+        for (int i = 0; i < params.length; i++) {
+            Class<?> type = params[i];
+            if (type == GameType.class) {
+                args[i] = server.getDefaultGameType();
+            } else if (type == int.class || type == Integer.class) {
+                args[i] = port;
+            } else if (type == boolean.class || type == Boolean.class) {
+                args[i] = false;
+            } else if (type.isEnum()) {
+                args[i] = mostPermissive(type);
+                if (args[i] == null) {
+                    return null;
+                }
+            } else {
+                return null;
+            }
+        }
+        return args;
+    }
+
+    /**
+     * Picks the widest audience a scope enum offers: "all"/"everyone"/"anyone" if present, then the
+     * first constant that is not an "off" style value.
+     */
+    private static Object mostPermissive(Class<?> enumType) {
+        Object[] constants = enumType.getEnumConstants();
+        if (constants == null || constants.length == 0) {
+            return null;
+        }
+        for (Object constant : constants) {
+            String name = ((Enum<?>) constant).name();
+            if (name.contains("ALL") || name.contains("EVERYONE") || name.contains("ANYONE")
+                    || name.contains("LAN") || name.contains("OPEN")) {
+                return constant;
+            }
+        }
+        for (Object constant : constants) {
+            String name = ((Enum<?>) constant).name();
+            if (!name.contains("OFF") && !name.contains("NONE") && !name.contains("DISABLED")) {
+                return constant;
+            }
+        }
+        return constants[0];
+    }
+
+    private static String describeParams(Method method) {
+        StringBuilder sb = new StringBuilder();
+        Class<?>[] params = method.getParameterTypes();
+        for (int i = 0; i < params.length; i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(params[i].getSimpleName());
+        }
+        return sb.toString();
     }
 
     private static int publishedPort(IntegratedServer server) {
