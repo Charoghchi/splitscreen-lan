@@ -20,3 +20,6 @@ bin/
 # OS
 .DS_Store
 Thumbs.db
+
+# Separate project scaffold (own git repo, pushed to its own remote)
+/persian-delights/
