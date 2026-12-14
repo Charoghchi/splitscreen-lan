@@ -29,8 +29,7 @@ No Mixins. No core changes. Built to keep working inside huge modpacks.
 | Minecraft | **26.3**, **26.2**, **26.1.x** (one jar for all of them) |
 | Loader | Fabric Loader **0.20.1+** |
 | Java | **25+** |
-| Required | [Fabric API](https://modrinth.com/mod/fabric-api), [HakuLib](https://modrinth.com/mod/hakulib) |
-| Also on | [CurseForge](https://www.curseforge.com/minecraft/mc-mods/splitscreen-lan) |
+| Required | [Fabric API](https://modrinth.com/mod/fabric-api), HakuLib (`hakulib` on Modrinth, jars in the [GitHub release](https://github.com/Charoghchi/splitscreen-lan/releases)) |
 | Optional | [Mod Menu](https://modrinth.com/mod/modmenu) (for the config button) |
 
 ### How to play
