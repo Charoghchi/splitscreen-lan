@@ -127,5 +127,8 @@ public final class SplitscreenKeybinds {
         if (udp.consumeRemoteLayoutDirty()) {
             SplitscreenWindowController.syncWindowLayout(client);
         }
+
+        // Re-tiles this instance whenever a peer window opens or closes.
+        SplitscreenWindowController.tick(client);
     }
 }

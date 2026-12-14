@@ -27,6 +27,7 @@ public final class SdlWindowLayoutManager {
     private Method mGetWindowSize;
     private Method mGetPrimaryDisplay;
     private Method mGetDisplayUsableBounds;
+    private Method mGetDisplayBounds;
     private Class<?> cSdlRect;
 
     private int[] savedBounds = null;
@@ -58,7 +59,14 @@ public final class SdlWindowLayoutManager {
             try {
                 cSdlRect = Class.forName("org.lwjgl.sdl.SDL_Rect");
                 mGetPrimaryDisplay = sdlVideo.getMethod("SDL_GetPrimaryDisplay");
-                mGetDisplayUsableBounds = sdlVideo.getMethod("SDL_GetDisplayUsableBounds", int.class, cSdlRect);
+                try {
+                    mGetDisplayUsableBounds = sdlVideo.getMethod("SDL_GetDisplayUsableBounds", int.class, cSdlRect);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    mGetDisplayBounds = sdlVideo.getMethod("SDL_GetDisplayBounds", int.class, cSdlRect);
+                } catch (Throwable ignored) {
+                }
             } catch (Throwable ignored) {
                 // Display bounds query is optional; fallback will be used
             }
@@ -69,36 +77,62 @@ public final class SdlWindowLayoutManager {
     }
 
     /**
-     * Queries the primary monitor's usable desktop bounds (excluding taskbar).
+     * Full bounds of the primary monitor, taskbar included.
+     *
+     * <p>This is what split-screen tiling must use: {@code SDL_GetDisplayUsableBounds} subtracts the
+     * operating system's taskbar, which left a bare strip of desktop under tiled windows. The usable
+     * bounds are only a fallback for platforms that refuse the plain display query.</p>
      */
     public DisplayBounds getPrimaryDisplayBounds() {
+        DisplayBounds full = queryPrimaryDisplayBounds(false);
+        if (full != null) {
+            return full;
+        }
+        DisplayBounds usable = queryPrimaryDisplayBounds(true);
+        if (usable != null) {
+            return usable;
+        }
+        return new DisplayBounds(0, 0, 1920, 1080);
+    }
+
+    /**
+     * Primary monitor bounds with the taskbar removed, for callers that explicitly want it.
+     */
+    public DisplayBounds getPrimaryDisplayUsableBounds() {
+        DisplayBounds usable = queryPrimaryDisplayBounds(true);
+        return usable != null ? usable : getPrimaryDisplayBounds();
+    }
+
+    private DisplayBounds queryPrimaryDisplayBounds(boolean usable) {
         if (!initialized) {
             initialize();
         }
-        if (sdlVideoAvailable && mGetPrimaryDisplay != null && mGetDisplayUsableBounds != null && cSdlRect != null) {
-            try {
-                int displayId = (Integer) mGetPrimaryDisplay.invoke(null);
-                Method mCalloc = cSdlRect.getMethod("calloc");
-                Object rect = mCalloc.invoke(null);
-                try {
-                    Boolean ok = (Boolean) mGetDisplayUsableBounds.invoke(null, displayId, rect);
-                    if (Boolean.TRUE.equals(ok)) {
-                        int x = (Integer) cSdlRect.getMethod("x").invoke(rect);
-                        int y = (Integer) cSdlRect.getMethod("y").invoke(rect);
-                        int w = (Integer) cSdlRect.getMethod("w").invoke(rect);
-                        int h = (Integer) cSdlRect.getMethod("h").invoke(rect);
-                        if (w > 0 && h > 0) {
-                            return new DisplayBounds(x, y, w, h);
-                        }
-                    }
-                } finally {
-                    cSdlRect.getMethod("free").invoke(rect);
-                }
-            } catch (Throwable t) {
-                HakuLib.LOGGER.debug("SDL display bounds query failed, using fallback: {}", t.getMessage());
-            }
+        Method boundsMethod = usable ? mGetDisplayUsableBounds : mGetDisplayBounds;
+        if (!sdlVideoAvailable || mGetPrimaryDisplay == null || boundsMethod == null || cSdlRect == null) {
+            return null;
         }
-        return new DisplayBounds(0, 0, 1920, 1080);
+        try {
+            int displayId = (Integer) mGetPrimaryDisplay.invoke(null);
+            Method mCalloc = cSdlRect.getMethod("calloc");
+            Object rect = mCalloc.invoke(null);
+            try {
+                Boolean ok = (Boolean) boundsMethod.invoke(null, displayId, rect);
+                if (Boolean.TRUE.equals(ok)) {
+                    int x = (Integer) cSdlRect.getMethod("x").invoke(rect);
+                    int y = (Integer) cSdlRect.getMethod("y").invoke(rect);
+                    int w = (Integer) cSdlRect.getMethod("w").invoke(rect);
+                    int h = (Integer) cSdlRect.getMethod("h").invoke(rect);
+                    if (w > 0 && h > 0) {
+                        return new DisplayBounds(x, y, w, h);
+                    }
+                }
+            } finally {
+                cSdlRect.getMethod("free").invoke(rect);
+            }
+        } catch (Throwable t) {
+            HakuLib.LOGGER.debug("SDL display bounds query ({}) failed: {}", usable ? "usable" : "full", t.getMessage());
+        }
+        return null;
     }
 
     /**
@@ -133,8 +167,10 @@ public final class SdlWindowLayoutManager {
                 }
             }
             mSetWindowBordered.invoke(null, sdlWindowHandle, !borderless);
+            // The window deliberately stays resizable/movable: it is re-tiled when a peer opens or
+            // closes, not locked into place for the whole session.
             if (mSetWindowResizable != null) {
-                mSetWindowResizable.invoke(null, sdlWindowHandle, !borderless);
+                mSetWindowResizable.invoke(null, sdlWindowHandle, true);
             }
             if (mSetWindowAlwaysOnTop != null) {
                 mSetWindowAlwaysOnTop.invoke(null, sdlWindowHandle, borderless);

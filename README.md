@@ -16,6 +16,8 @@ A lightweight, mod-friendly single-window LAN split-screen mod for **Minecraft 2
 ## Features
 
 - **2 to 4 Players in One Window:** Supports 2, 3, or 4 local player slots.
+- **Borderless Full-Screen Tiling:** Every window is borderless and covers the **whole display**, taskbar included — tiling no longer stops at the usable desktop area.
+- **Linked Windows:** Open or close any window and the remaining ones re-attach to the tiled arrangement by themselves. Nothing is locked in place: the windows stay movable, and the layout snaps back when the set of players changes.
 - **Toggleable Layouts:** Switch seamlessly between **Horizontal**, **Vertical**, **2×2 Grid**, **Focus Top (1+2)**, and **Focus Left (1+2)**.
 - **Per-Player Input Configuration:** Every player can independently choose **Keyboard & Mouse** or any connected **Controller** directly in-game.
 - **Universal Controller Support (SDL3):**

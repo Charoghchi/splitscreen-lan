@@ -10,15 +10,71 @@ import net.minecraft.client.Minecraft;
 import java.util.List;
 
 /**
- * Applies live Borderless window tiling for this instance's assigned slot (P1..P4)
- * ONLY when 2+ split-screen players are active, and automatically restores full bordered
- * window size when returning to Singleplayer.
+ * Applies borderless window tiling for this instance's assigned slot (P1..P4).
+ *
+ * <p>Every instance owns exactly one window and one SDL handle, so each process tiles itself; the
+ * instances stay attached to each other by reacting to the same peer signals. Whenever a window is
+ * opened or closed, the peer count changes and every surviving instance re-tiles within the settle
+ * window below, which is what keeps the arrangement glued together without locking the window down
+ * for the rest of the session.</p>
  */
 public final class SplitscreenWindowController {
+
+    /**
+     * Ticks a layout is re-applied after something changed. A freshly launched guest window is not
+     * ready to be positioned on the same tick the peer becomes visible, so the first application is
+     * repeated a few times until the window has settled.
+     */
+    private static final int SETTLE_TICKS = 8;
+
+    private static String appliedSignature = null;
+    private static int settleTicks = 0;
+    private static boolean tiling = false;
+
     private SplitscreenWindowController() {
     }
 
+    /**
+     * Forces an immediate layout pass (used by keybinds and the settings screen).
+     */
     public static void syncWindowLayout(Minecraft client) {
+        appliedSignature = computeSignature();
+        settleTicks = SETTLE_TICKS;
+        applyLayout(client);
+    }
+
+    /**
+     * Cheap per-tick check: as soon as the tiling inputs change, the window is re-placed.
+     */
+    public static void tick(Minecraft client) {
+        if (client == null || client.getWindow() == null) {
+            return;
+        }
+        String signature = computeSignature();
+        if (!signature.equals(appliedSignature)) {
+            appliedSignature = signature;
+            settleTicks = SETTLE_TICKS;
+        }
+        if (settleTicks > 0) {
+            settleTicks--;
+            applyLayout(client);
+        }
+    }
+
+    private static String computeSignature() {
+        SplitscreenConfig config = SplitscreenLanClient.getConfig();
+        var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
+        SdlWindowLayoutManager.DisplayBounds bounds = HakuLib.getWindowLayoutManager().getPrimaryDisplayBounds();
+        return config.isSplitscreenEnabled()
+                + "|" + udp.getActivePeerCount()
+                + "|" + udp.getAssignedSlot()
+                + "|" + config.getPlayerCount()
+                + "|" + config.getLayoutMode().name()
+                + "|" + config.getWindowGapPx()
+                + "|" + bounds.x() + "x" + bounds.y() + "x" + bounds.width() + "x" + bounds.height();
+    }
+
+    private static void applyLayout(Minecraft client) {
         if (client == null || client.getWindow() == null) {
             return;
         }
@@ -28,11 +84,16 @@ public final class SplitscreenWindowController {
         SdlWindowLayoutManager windowManager = HakuLib.getWindowLayoutManager();
         var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
 
-        if (!config.isSplitscreenEnabled() || udp.getActivePeerCount() == 0) {
-            windowManager.restoreBorderedWindow(windowHandle);
+        boolean shouldTile = config.isSplitscreenEnabled() && udp.getActivePeerCount() > 0;
+        if (!shouldTile) {
+            if (tiling) {
+                windowManager.restoreBorderedWindow(windowHandle);
+                tiling = false;
+            }
             return;
         }
 
+        // Full display bounds, taskbar included, so the tiled windows cover the whole screen.
         SdlWindowLayoutManager.DisplayBounds bounds = windowManager.getPrimaryDisplayBounds();
         List<ViewportRect> viewports = SplitscreenLanClient.getViewportManager()
                 .computeViewports(bounds.width(), bounds.height());
@@ -50,6 +111,8 @@ public final class SplitscreenWindowController {
                 Math.max(240, localRect.height() - gap * 2)
         );
 
-        windowManager.applyViewportWindow(windowHandle, screenRect, true);
+        if (windowManager.applyViewportWindow(windowHandle, screenRect, true)) {
+            tiling = true;
+        }
     }
 }

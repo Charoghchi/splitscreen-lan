@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SplitscreenUdpCoordinator {
     private static final int BASE_PORT = 47391;
     private static final int MAX_SLOTS = 4;
-    private static final long PEER_TIMEOUT_MS = 4000L;
+    private static final long PEER_TIMEOUT_MS = 2500L;
 
     private final String instanceId = UUID.randomUUID().toString().substring(0, 8);
     private final Map<String, PeerInfo> peers = new ConcurrentHashMap<>();
