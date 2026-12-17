@@ -1,0 +1,342 @@
+================================================================================
+AGENT CONTEXT — Minecraft 26.x / Fabric, verified API notes and project state
+================================================================================
+Written by the agent that built the Splitscreen LAN mod, for whichever session
+continues this work. Everything marked VERIFIED was proven by a green build or by
+a compiler error in this repository. Everything marked UNVERIFIED is a guess and
+must not be treated as fact.
+
+HOW TO USE THIS FILE
+  - Read section 1 and 2 before writing any code.
+  - Section 3 lists the exact signatures that exist.
+  - Section 7 lists the traps that already cost us red builds.
+  - Section 8 is the project that is waiting for you (Persian Delights).
+
+================================================================================
+1. TOOLCHAIN (VERIFIED)
+================================================================================
+  Minecraft            26.3 (compile against), jar range ">=26.1 <26.4"
+  26.2, 26.1.2         same source, second and third compile target
+  Fabric Loom          1.19.7        (plugin id: net.fabricmc.fabric-loom)
+  Gradle               9.9.3
+  JDK                  25            (release target 25)
+  Fabric Loader        0.20.1
+  Fabric API           0.169.0+26.3   (also known to resolve: 0.161.1+26.2,
+                                        0.155.4+26.1.2)
+
+  Mappings: none needed for normal mod code. 26.x ships unobfuscated, so with
+  Loom 1.19 the dependencies are written as plain "implementation", not
+  "modImplementation":
+
+      implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+      implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+  Optional local jar dependency (used for HakuLib, a soft dependency):
+
+      if (file('libs/hakulib.jar').exists()) {
+          modCompileOnly files('libs/hakulib.jar')
+      }
+
+  fabric.mod.json templating through processResources + expand():
+
+      def mcPredicate = project.findProperty("mc_predicate") ?: ">=26.1 <26.4"
+      filesMatching("fabric.mod.json") {
+          expand("version": ..., "mc_predicate": mcPredicate, ...)
+      }
+
+  compile-only Java settings:
+
+      tasks.withType(JavaCompile).configureEach {
+          it.options.encoding = "UTF-8"
+          it.options.release.set(25)
+      }
+
+================================================================================
+2. HOW TO FIND THE TRUTH (do this instead of guessing)
+================================================================================
+  a) Let the compiler answer. One red CI run is cheaper than an hour of
+     reasoning. A wrong signature produces a precise message such as:
+         incompatible types: OptionInstance<Double> cannot be converted to OptionInstance<Float>
+         incompatible types: GameType cannot be converted to MultiplayerScope
+         symbol: method append(MutableComponent) location: variable slot of type Component
+
+  b) Read the decompiled game sources locally after the first Gradle run:
+         gradle genSources
+     then open (unzip / grep) the sources jar inside
+         ~/.gradle/caches/fabric-loom/...
+     That is the only fully reliable reference for 26.x.
+
+  c) Inspect a jar with javap:
+         javap -classpath <jar> net.minecraft.client.server.IntegratedServer
+
+  d) Read CI compiler errors without the log viewer (logs often fail to stream
+     from a sandbox). Use check-run annotations:
+
+         gh api "repos/OWNER/REPO/actions/runs/<runId>/jobs" \
+             --jq '.jobs[] | select(.conclusion=="failure") | .id'
+         gh api "repos/OWNER/REPO/check-runs/<jobId>/annotations" \
+             --jq '.[] | "\(.path):\(.start_line) :: \(.message)"'
+
+     The workflow must publish those annotations; our build.yml greps the
+     compile log and emits "::error title=MC x build failed::...".
+
+================================================================================
+3. VERIFIED CLASSES AND SIGNATURES (26.x, mojmap-style names)
+================================================================================
+IDENTIFIERS / REGISTRY
+  net.minecraft.resources.Identifier
+      Identifier.fromNamespaceAndPath(String namespace, String path)   // VERIFIED
+      (Identifier.of(...) no longer exists)
+  net.minecraft.core.Registry
+      Registry.register(Registry<T>, Identifier, T)                    // VERIFIED
+  net.minecraft.core.registries.BuiltInRegistries
+      BuiltInRegistries.ITEM
+      BuiltInRegistries.CREATIVE_MODE_TAB
+  Registering items and creative tabs during ModInitializer works.
+
+ITEMS
+  net.minecraft.world.item.Item
+      new Item(new Item.Settings())                                    // VERIFIED
+  net.minecraft.world.item.ItemStack
+      new ItemStack(Item)                                              // VERIFIED
+  UNVERIFIED: food components, Item.Settings().food(...), tool tiers,
+  block items, spawn eggs. Verify before using.
+
+TEXT
+  net.minecraft.network.chat.Component
+      Component.literal(String)                                        // VERIFIED
+      Component.translatable(String key, Object... args)               // VERIFIED
+      withStyle(UnaryOperator<Style>) RETURNS Component                // VERIFIED
+          => the result has NO .append(...) method. Colour the whole
+             literal, or keep the parts separate.
+  net.minecraft.network.chat.Style
+      style.withColor(int rgb)                                         // VERIFIED
+  CommonComponents.GUI_DONE / GUI_CANCEL                               // VERIFIED
+
+CREATIVE TAB
+  net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup
+      FabricItemGroup.builder()
+          .icon(Supplier<ItemStack>)
+          .displayName(Component)
+          .entries((context, entries) -> entries.accept(ItemLike...))
+          .build()                                                     // VERIFIED
+  net.minecraft.world.item.CreativeModeTab
+
+CLIENT CORE
+  net.minecraft.client.Minecraft
+      Minecraft.getInstance()
+      client.options
+      client.font  -> Font.width(String)
+      client.player.sendOverlayMessage(Component)                      // VERIFIED
+      client.getWindow().handle()  -> long SDL handle                  // VERIFIED
+      client.getSingleplayerServer() -> IntegratedServer               // VERIFIED
+      client.level, client.screen, client.setScreen(...)               // VERIFIED
+  net.minecraft.client.gui.components.Button
+      Button.builder(Component, Consumer<Button>).bounds(x,y,w,h).build()
+      screen.addRenderableWidget(...)                                  // VERIFIED
+  net.minecraft.client.gui.screens.Screen
+  net.minecraft.client.gui.GuiGraphicsExtractor                        // VERIFIED
+      graphics.fill(x1, y1, x2, y2, int argb)
+      graphics.text(Font, Component, x, y, int argb, boolean shadow)
+      graphics.centeredText(Font, Component, centerX, y, int argb)
+      graphics.guiWidth()
+  net.minecraft.client.DeltaTracker                                    // VERIFIED
+
+HUD / EVENTS (Fabric API)
+  net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry   // VERIFIED
+      HudElementRegistry.addLast(Identifier id,
+          (GuiGraphicsExtractor graphics, DeltaTracker delta) -> { ... })
+  net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents   // VERIFIED
+      ClientTickEvents.END_CLIENT_TICK.register(client -> { ... })
+  net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
+      ClientLifecycleEvents.CLIENT_STOPPING.register(Minecraft -> void) // VERIFIED
+  net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper /
+      net.fabricmc.fabric.api.client.keybinding.v1.KeyMappingHelper.registerKeyMapping(...)
+      net.minecraft.client.KeyMapping, com.mojang.blaze3d.platform.InputConstants.KEY_F8
+                                                                       // VERIFIED
+  net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender      // VERIFIED
+      (note: afterRender is present for screens; HUD uses HudElementRegistry)
+
+SOUND OPTIONS
+  net.minecraft.sounds.SoundSource.MUSIC                               // VERIFIED
+  client.options.getSoundSourceOptionInstance(SoundSource.MUSIC)
+      returns OptionInstance<Double>   <-- Double, NOT Float           // VERIFIED
+  net.minecraft.client.OptionInstance<T>
+      .get() -> T
+      .set(T)                                                          // VERIFIED
+
+INTEGRATED SERVER / LAN
+  net.minecraft.client.server.IntegratedServer                         // VERIFIED
+      isPublished() -> boolean
+      getPort() -> int
+      getDefaultGameType() -> GameType
+      execute(Runnable)              // inherited, used to hop to server thread
+      publishServer(...)             // EXISTS but first parameter is
+                                     // MultiplayerScope in 26.x, NOT GameType
+                                                                       // VERIFIED by error
+  net.minecraft.util.HttpUtil.getAvailablePort() -> int                // VERIFIED
+  net.minecraft.world.level.GameType                                   // VERIFIED
+  MultiplayerScope                                                     // CLASS NAME VERIFIED,
+      constants UNVERIFIED. Resolve at runtime and pick the most
+      permissive constant; do not hard-code an enum value.
+  Publishing must happen on the server thread (server.execute) and the result
+  must be read back on a later tick.
+
+SDL3 WINDOW CONTROL (reached reflectively)
+  Reflection target class: org.lwjgl.sdl.SDLVideo
+      SDL_SetWindowBordered(long, boolean)
+      SDL_SetWindowPosition(long, int, int)
+      SDL_SetWindowSize(long, int, int)
+      SDL_SetWindowAlwaysOnTop(long, boolean)
+      SDL_SetWindowResizable(long, boolean)
+      SDL_SetWindowFullscreen(long, boolean)
+      SDL_RestoreWindow(long)
+      SDL_GetWindowPosition(long, int[], int[])
+      SDL_GetWindowSize(long, int[], int[])
+      SDL_GetPrimaryDisplay() -> int
+      SDL_GetDisplayBounds(int, SDL_Rect)
+      SDL_GetDisplayUsableBounds(int, SDL_Rect)
+                                                                       // VERIFIED
+  Reflection target class: org.lwjgl.sdl.SDL_Rect
+      SDL_Rect.calloc() / .free(), accessors x(), y(), w(), h()        // VERIFIED
+  IMPORTANT: SDL_GetDisplayUsableBounds subtracts the OS taskbar.
+             Use SDL_GetDisplayBounds for full-screen tiling.
+
+================================================================================
+4. UNVERIFIED — verify before writing (do not trust these)
+================================================================================
+  - Food: Item.Settings().food(...), FoodProperties / FoodData shape.
+  - Blocks: Block, BlockBehaviour.Properties, BlockItem registration.
+  - Block entities: BlockEntity, BlockEntityType, BlockEntityTicker,
+    BlockEntityRenderer factories registration (the class may be
+    BlockEntityRendererFactories or renamed).
+  - Particles: custom ParticleType + client factory registration.
+  - Sounds: SoundEvent registration and sound_event json.
+  - Item model json for 26.x: both "items/<name>.json" (modern model
+    definition) and "models/item/<name>.json" (parent minecraft:item/generated)
+    were written for Persian Delights; NEITHER has been loaded in game yet.
+  - Custom status effects / MobEffect registration.
+
+================================================================================
+5. SPLITSCREEN LAN — how the mod is built (all VERIFIED, on green builds)
+================================================================================
+  Repo:      Charoghchi/splitscreen-lan  (public)
+  Branch:    arena/e4c6c94f-splitscreen-lan
+  Package:   com.splitscreenlan   + library package com.haku.hakulib
+  Shape:     client-only Fabric mod, no mixins, MIT, one jar for 26.1–26.3.
+
+  Architecture in one paragraph: each local player is a real second Minecraft
+  process launched from the host with the host's own java binary, classpath and
+  arguments (only --username replaced, low-RAM flags added, and the system
+  properties -Dsplitscreen.slot=<n> / -Dsplitscreen.autojoin=127.0.0.1:<port>).
+  The instances find each other over loopback UDP on ports 47391..47394: the
+  first free port decides the slot, heartbeats carry enabled/layout/playerCount/
+  lanPort, and non-host instances follow the host's settings. Each process then
+  places its own SDL window with the borderless rect for its slot.
+
+  Key classes:
+    SplitscreenLanClient            entrypoint, holds config/viewport/session
+    SplitscreenKeybinds             keybinds (F8 toggle, F9 layout, F10 screen)
+                                    + END_CLIENT_TICK orchestration
+    SplitscreenWindowController     per-process window tiling; re-applies when
+                                    the peer signature changes (SETTLE_TICKS)
+    MusicGate                       guest windows mute SoundSource.MUSIC in
+                                    memory, restored on CLIENT_STOPPING
+    GuestLaunchWatchdog             rolls back a guest slot whose window never
+                                    connected (P2 -> disable split-screen,
+                                    P3/P4 -> empty the slot, must re-join)
+    input/GamepadInputApplier       controller -> vanilla key/axis state
+    input/GuiCursorController       soft cursor for controller in menus
+    session/SplitscreenInstanceLauncher  spawns child JVMs, stopSlot(), stopAll()
+    session/SplitscreenUdpCoordinator    loopback peer discovery, slot table,
+                                    getPeerSlots(), getActivePeerCount()
+    session/LanSplitscreenBridge    publishes the world to LAN (rewritten:
+                                    shape-resolved publishServer, server thread)
+    viewport/ViewportManager        computes ViewportRects for 2/3/4 players
+    config/SplitscreenConfig        json model (config/splitscreen-lan.json)
+    render/PlayerColors             per-slot accent colours (P1..P4)
+    render/SplitscreenOverlayRenderer  name chip, join prompt, launching banner
+    hakulib/window/SdlWindowLayoutManager  all SDL reflection
+
+  Player slot colours (already shipped): P1 #8BD450, P2 #FFC04D, P3 #5FF3C4-style
+  teal #5FD3C4, P4 #F27A93.
+
+  Layout math: 2 players -> HORIZONTAL (stacked) or VERTICAL (side by side);
+  3 players -> FOCUS_TOP (1 wide + 2) or FOCUS_LEFT; 4 players -> 2x2 grid.
+
+================================================================================
+6. CONVENTIONS WE HOLD OURSELVES TO
+================================================================================
+  - No mixins. The single documented exception in the roadmap is one client
+    mixin for the qalyan drag animation in Persian Delights.
+  - No reflection by method name against Minecraft classes (names are not
+    stable across mappings). Shape-based reflection with a fallback is fine.
+  - No method call whose semantics are guessed; verify, then write.
+  - Small changes, one at a time, compile after each.
+  - English in code, comments, commits, docs. Persian with the author.
+  - Never claim "tested" without the author running it in game.
+  - Never tag v*, never publish, never delete, without explicit permission.
+
+================================================================================
+7. TRAPS THAT ALREADY COST US RED BUILDS
+================================================================================
+  1. Component.withStyle() returns Component -> .append() does not exist.
+  2. Options sound sources are OptionInstance<Double>, not <Float>.
+  3. IntegratedServer.publishServer's first parameter is MultiplayerScope.
+  4. Reflective invoke() throws checked exceptions: wrap in try/catch.
+  5. SDL_GetDisplayUsableBounds excludes the taskbar; tiling left a bare strip.
+  6. gh repo create fails in this sandbox: "Resource not accessible by
+     integration (createRepository)". Do not retry, ask the author.
+  7. A chat/session is bound to exactly ONE repository. Pushing to another repo
+     returns 403 "Permission to OWNER/REPO.git denied".
+  8. Gitignored folders can disappear between workspace snapshots. Anything
+     important must be committed or written into the conversation.
+  9. gh run view --log / gh run download often EOF in a sandbox. Use the
+     check-run annotations API instead.
+ 10. ImageMagick 6 rejects the bare ellipse primitive; use the five-argument
+     form: -draw 'fill #rrggbb ellipse cx,cy rx,ry 0,360'.
+ 11. Do not call continueDestroyBlock() while keyAttack is held: double-speed
+     mining and no hand swing. Let vanilla mine.
+ 12. Never accept credentials pasted into chat. If the author offers a token,
+     decline, tell them to revoke it, and offer an alternative.
+
+================================================================================
+8. PERSIAN DELIGHTS — the project waiting for you
+================================================================================
+  Repo:     Charoghchi/persian-delights
+  Mod id:   persian-delights
+  Package:  com.haku.persian_delights   (classes: PersianDelights, PDItems,
+                                         PDCreativeTabs)
+  Version:  0.1.0a, MIT, environment "*", jar range ">=26.1 <26.4"
+  Soft dep: HakuLib (in fabric.mod.json only "suggests"; build must pass
+            without the jar present)
+
+  0.1.0a scope — nothing more:
+    - 7 groceries: saffron, barberry, pistachio, pomegranate, date, rose_water,
+      sumac. All plain Items (no food component in this version).
+    - One creative tab, id "persian-delights:main", icon = saffron,
+      translation key itemGroup.persian-delights.main
+      ("Persian Delights" en / "خوشمزه‌های ایرانی" fa_ir)
+    - Models in both formats, lang en_us + fa_ir, 16x16 textures, 128x128 icon.
+    - CI matrix on 26.3 / 26.2 / 26.1.2 + bundle job.
+
+  Status: source written, NEVER compiled, NEVER launched. The first build is
+  expected to fail on real signatures; that is the job.
+
+  Decisions already made (do not reopen):
+    - Chai and qalyan ship before the food (0.2.0a = drinks patch).
+    - The qalyan uses fruit/herb blends only: pomegranate, rose, mint.
+      No tobacco, no nicotine.
+    - One scoped mixin allowed, only for the qalyan drag animation,
+      config-gated, built last.
+    - Iranian cars become a separate mod; nothing here depends on it.
+    - Nowruz / haft-sin is 0.7.0b, not now.
+
+  Immersion toolkit without mixins: animated textures (.png.mcmeta),
+  BlockEntityRenderer per frame, custom particles, custom sound events,
+  use animations (EAT/DRINK via getUseAnimation/getMaxUseTime), Fabric HUD
+  layers. Hand and camera animation is the only thing that needs the mixin.
+
+================================================================================
+END
+================================================================================
