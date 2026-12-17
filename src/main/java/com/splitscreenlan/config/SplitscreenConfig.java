@@ -136,6 +136,7 @@ public final class SplitscreenConfig {
      */
     public void resetForNewSession() {
         this.splitscreenEnabled = false;
+        this.autoLan = false;
         this.playerCount = MIN_PLAYERS;
         ensureDefaultProfiles();
         for (int i = 0; i < playerProfiles.size(); i++) {

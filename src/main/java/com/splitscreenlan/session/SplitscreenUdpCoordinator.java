@@ -29,11 +29,13 @@ public final class SplitscreenUdpCoordinator {
     private volatile int discoveredLanPort = -1;
     private volatile boolean running = false;
     private volatile boolean remoteLayoutDirty = false;
+    private volatile boolean localMinimised = false;
+
 
     private DatagramSocket socket;
     private Thread listenerThread;
 
-    public record PeerInfo(String id, int slot, long lastSeenMs) {
+    public record PeerInfo(String id, int slot, long lastSeenMs, boolean minimised) {
     }
 
     public void start() {
@@ -79,7 +81,8 @@ public final class SplitscreenUdpCoordinator {
                 + config.isSplitscreenEnabled() + "|"
                 + config.getPlayerCount() + "|"
                 + config.getLayoutMode().name() + "|"
-                + localLanPort;
+                + localLanPort + "|"
+                + this.localMinimised;
         byte[] data = payload.getBytes(StandardCharsets.UTF_8);
         try {
             InetAddress loopback = InetAddress.getLoopbackAddress();
@@ -125,8 +128,9 @@ public final class SplitscreenUdpCoordinator {
             int hostPlayerCount = Integer.parseInt(parts[4]);
             LayoutMode hostLayout = LayoutMode.valueOf(parts[5]);
             int lanPort = Integer.parseInt(parts[6]);
+            boolean peerDown = parts.length > 7 && Boolean.parseBoolean(parts[7]);
 
-            peers.put(peerId, new PeerInfo(peerId, peerSlot, System.currentTimeMillis()));
+            peers.put(peerId, new PeerInfo(peerId, peerSlot, System.currentTimeMillis(), peerDown));
             if (lanPort > 0) {
                 this.discoveredLanPort = lanPort;
             }
@@ -172,6 +176,44 @@ public final class SplitscreenUdpCoordinator {
      * Slots of the peers currently visible on the loopback network, so callers can tell *which*
      * window is missing instead of only how many there are.
      */
+    /**
+     * Whether the player minimised this window. Broadcast so the whole set follows.
+     */
+    public void setLocalMinimised(boolean minimised) {
+        this.localMinimised = minimised;
+    }
+
+    public boolean isLocalMinimised() {
+        return localMinimised;
+    }
+
+    /**
+     * True when any other window is minimised: the host follows this so one window going down takes
+     * the whole set down with it.
+     */
+    public boolean isAnyPeerMinimised() {
+        pruneStalePeers();
+        for (PeerInfo peer : peers.values()) {
+            if (peer.minimised()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Minimised state of the host window (slot P1), which guests follow.
+     */
+    public boolean isHostMinimised() {
+        pruneStalePeers();
+        for (PeerInfo peer : peers.values()) {
+            if (peer.slot() == 0 && peer.minimised()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public java.util.Set<Integer> getPeerSlots() {
         pruneStalePeers();
         java.util.Set<Integer> slots = new java.util.HashSet<>();

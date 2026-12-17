@@ -28,7 +28,7 @@ public final class SplitscreenWindowController {
     private static final int SETTLE_TICKS = 8;
 
     /** How long a window may stay displaced before it is pulled back into the tiling. */
-    private static final int DRIFT_GRACE_TICKS = 40;
+    private static final int DRIFT_GRACE_TICKS = 5;
     /** Position/size difference, in pixels, that still counts as "in place". */
     private static final int DRIFT_TOLERANCE_PX = 6;
 
@@ -37,6 +37,7 @@ public final class SplitscreenWindowController {
     private static boolean tiling = false;
     private static int[] lastTarget = null;
     private static int driftTicks = 0;
+    private static Boolean lastMinimisedApplied = null;
 
     private SplitscreenWindowController() {
     }
@@ -70,6 +71,8 @@ public final class SplitscreenWindowController {
 
         // The window stays movable on purpose, but the arrangement should heal itself: if it has
         // been dragged or resized and nobody puts it back, pull it into its slot again.
+        linkMinimiseState(client);
+
         if (tiling && hasDrifted(client)) {
             if (++driftTicks >= DRIFT_GRACE_TICKS) {
                 driftTicks = 0;
@@ -77,6 +80,38 @@ public final class SplitscreenWindowController {
             }
         } else {
             driftTicks = 0;
+        }
+    }
+
+    /**
+     * Keeps every window in the same minimised state, so one window going down takes the set with it
+     * and bringing it back brings the set back. The host follows any guest; a guest follows the host.
+     */
+    private static void linkMinimiseState(Minecraft client) {
+        var udp = SplitscreenLanClient.getSessionManager().getUdpCoordinator();
+        SdlWindowLayoutManager windowManager = HakuLib.getWindowLayoutManager();
+        long handle = client.getWindow().handle();
+
+        udp.setLocalMinimised(windowManager.isMinimised(handle));
+
+        if (udp.getActivePeerCount() == 0) {
+            lastMinimisedApplied = null;
+            return;
+        }
+
+        boolean shouldBeDown = udp.getAssignedSlot() == 0
+                ? udp.isAnyPeerMinimised()
+                : udp.isHostMinimised();
+
+        if (lastMinimisedApplied != null && lastMinimisedApplied == shouldBeDown) {
+            return;
+        }
+        lastMinimisedApplied = shouldBeDown;
+
+        if (shouldBeDown) {
+            windowManager.minimizeWindow(handle);
+        } else {
+            windowManager.restoreWindow(handle);
         }
     }
 

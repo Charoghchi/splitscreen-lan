@@ -28,6 +28,9 @@ public final class SdlWindowLayoutManager {
     private Method mGetPrimaryDisplay;
     private Method mGetDisplayUsableBounds;
     private Method mGetDisplayBounds;
+    private Method mGetWindowFlags;
+    private Method mMinimizeWindow;
+    private int minimizedFlag = 0x40;
     private Class<?> cSdlRect;
 
     private int[] savedBounds = null;
@@ -47,6 +50,16 @@ public final class SdlWindowLayoutManager {
                 mSetWindowResizable = sdlVideo.getMethod("SDL_SetWindowResizable", long.class, boolean.class);
                 mSetWindowFullscreen = sdlVideo.getMethod("SDL_SetWindowFullscreen", long.class, boolean.class);
                 mRestoreWindow = sdlVideo.getMethod("SDL_RestoreWindow", long.class);
+            } catch (Throwable ignored) {
+            }
+            try {
+                mGetWindowFlags = sdlVideo.getMethod("SDL_GetWindowFlags", long.class);
+                mMinimizeWindow = sdlVideo.getMethod("SDL_MinimizeWindow", long.class);
+                try {
+                    minimizedFlag = (Integer) sdlVideo.getField("SDL_WINDOW_MINIMIZED").get(null);
+                } catch (Throwable ignored) {
+                    // keep the SDL3 default bit
+                }
             } catch (Throwable ignored) {
             }
             try {
@@ -167,10 +180,9 @@ public final class SdlWindowLayoutManager {
                 }
             }
             mSetWindowBordered.invoke(null, sdlWindowHandle, !borderless);
-            // The window deliberately stays resizable/movable: it is re-tiled when a peer opens or
-            // closes, not locked into place for the whole session.
+            // Tiled windows are locked: they cannot be resized away from the layout.
             if (mSetWindowResizable != null) {
-                mSetWindowResizable.invoke(null, sdlWindowHandle, true);
+                mSetWindowResizable.invoke(null, sdlWindowHandle, !borderless);
             }
             if (mSetWindowAlwaysOnTop != null) {
                 mSetWindowAlwaysOnTop.invoke(null, sdlWindowHandle, borderless);
@@ -181,6 +193,58 @@ public final class SdlWindowLayoutManager {
         } catch (Throwable t) {
             HakuLib.LOGGER.debug("Failed to apply SDL3 window rect {}: {}", rect, t.getMessage());
             return false;
+        }
+    }
+
+    /**
+     * True when the window is minimised. The value of the SDL flag is read from SDL itself, so a
+     * different bit layout in a future SDL version does not silently break the check.
+     */
+    public boolean isMinimised(long sdlWindowHandle) {
+        if (!initialized) {
+            initialize();
+        }
+        if (!sdlVideoAvailable || sdlWindowHandle == 0L || mGetWindowFlags == null) {
+            return false;
+        }
+        try {
+            Object flags = mGetWindowFlags.invoke(null, sdlWindowHandle);
+            long value = ((Number) flags).longValue();
+            return (value & minimizedFlag) != 0L;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Minimises the window. Used so one minimised window takes the whole set down with it.
+     */
+    public void minimizeWindow(long sdlWindowHandle) {
+        if (!initialized) {
+            initialize();
+        }
+        if (!sdlVideoAvailable || sdlWindowHandle == 0L || mMinimizeWindow == null) {
+            return;
+        }
+        try {
+            mMinimizeWindow.invoke(null, sdlWindowHandle);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * Brings a minimised window back.
+     */
+    public void restoreWindow(long sdlWindowHandle) {
+        if (!initialized) {
+            initialize();
+        }
+        if (!sdlVideoAvailable || sdlWindowHandle == 0L || mRestoreWindow == null) {
+            return;
+        }
+        try {
+            mRestoreWindow.invoke(null, sdlWindowHandle);
+        } catch (Throwable ignored) {
         }
     }
 
