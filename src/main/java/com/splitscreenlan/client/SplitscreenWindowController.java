@@ -27,9 +27,16 @@ public final class SplitscreenWindowController {
      */
     private static final int SETTLE_TICKS = 8;
 
+    /** How long a window may stay displaced before it is pulled back into the tiling. */
+    private static final int DRIFT_GRACE_TICKS = 40;
+    /** Position/size difference, in pixels, that still counts as "in place". */
+    private static final int DRIFT_TOLERANCE_PX = 6;
+
     private static String appliedSignature = null;
     private static int settleTicks = 0;
     private static boolean tiling = false;
+    private static int[] lastTarget = null;
+    private static int driftTicks = 0;
 
     private SplitscreenWindowController() {
     }
@@ -58,7 +65,35 @@ public final class SplitscreenWindowController {
         if (settleTicks > 0) {
             settleTicks--;
             applyLayout(client);
+            return;
         }
+
+        // The window stays movable on purpose, but the arrangement should heal itself: if it has
+        // been dragged or resized and nobody puts it back, pull it into its slot again.
+        if (tiling && hasDrifted(client)) {
+            if (++driftTicks >= DRIFT_GRACE_TICKS) {
+                driftTicks = 0;
+                applyLayout(client);
+            }
+        } else {
+            driftTicks = 0;
+        }
+    }
+
+    private static boolean hasDrifted(Minecraft client) {
+        if (lastTarget == null || client == null || client.getWindow() == null) {
+            return false;
+        }
+        int[] actual = HakuLib.getWindowLayoutManager().readWindowBounds(client.getWindow().handle());
+        if (actual == null) {
+            return false;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (Math.abs(actual[i] - lastTarget[i]) > DRIFT_TOLERANCE_PX) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String computeSignature() {
@@ -89,6 +124,8 @@ public final class SplitscreenWindowController {
             if (tiling) {
                 windowManager.restoreBorderedWindow(windowHandle);
                 tiling = false;
+                lastTarget = null;
+                driftTicks = 0;
             }
             return;
         }
@@ -113,6 +150,8 @@ public final class SplitscreenWindowController {
 
         if (windowManager.applyViewportWindow(windowHandle, screenRect, true)) {
             tiling = true;
+            driftTicks = 0;
+            lastTarget = new int[]{screenRect.x(), screenRect.y(), screenRect.width(), screenRect.height()};
         }
     }
 }

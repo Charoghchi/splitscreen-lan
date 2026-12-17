@@ -22,7 +22,7 @@ public final class SplitscreenConfig {
     private int windowGapPx = 0;
     private boolean showPlayerLabels = true;
     private boolean autoJoinGuestWindow = true;
-    private boolean autoLan = true;
+    private boolean autoLan = false;
     private List<PlayerInputProfile> playerProfiles = new ArrayList<>();
 
     public SplitscreenConfig() {
@@ -126,6 +126,25 @@ public final class SplitscreenConfig {
 
     public void setAutoJoinGuestWindow(boolean autoJoinGuestWindow) {
         this.autoJoinGuestWindow = autoJoinGuestWindow;
+    }
+
+    /**
+     * Every launch starts clean: split-screen off, two slots, no remembered players.
+     *
+     * <p>Otherwise the game reopened with a tiled layout saved from last time, opened a single
+     * window, and looked broken until the player hunted through the settings.</p>
+     */
+    public void resetForNewSession() {
+        this.splitscreenEnabled = false;
+        this.playerCount = MIN_PLAYERS;
+        ensureDefaultProfiles();
+        for (int i = 0; i < playerProfiles.size(); i++) {
+            PlayerInputProfile profile = playerProfiles.get(i);
+            profile.setPlayerName("Player" + (i + 1));
+            profile.setDeviceType(i == 0 ? InputDeviceType.KEYBOARD_MOUSE : InputDeviceType.UNASSIGNED);
+            profile.setSdlDeviceIndex(i == 0 ? -1 : -1);
+            profile.getButtonBindings().clear();
+        }
     }
 
     public boolean isAutoLan() {

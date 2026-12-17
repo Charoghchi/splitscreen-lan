@@ -38,8 +38,10 @@ public final class SplitscreenLanClient implements ClientModInitializer {
 
         configManager = new ConfigManager();
         SplitscreenConfig config = configManager.load();
-        // Always start in clean Singleplayer mode on game launch
-        config.setSplitscreenEnabled(true);
+        // A new launch always starts clean: no tiled layout, no remembered guest players. Without
+        // this the game reopened with split-screen "on" and only one window, which looked broken.
+        config.resetForNewSession();
+        configManager.save();
 
         viewportManager = new ViewportManager(config);
         inputRouter = new InputRouter(config);

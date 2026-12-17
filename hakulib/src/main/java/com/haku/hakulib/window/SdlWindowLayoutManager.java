@@ -185,6 +185,30 @@ public final class SdlWindowLayoutManager {
     }
 
     /**
+     * Reads the window's current position and size as {x, y, width, height}, or null when the
+     * platform does not expose it. Used to notice that the player moved or resized a tiled window.
+     */
+    public int[] readWindowBounds(long sdlWindowHandle) {
+        if (!initialized) {
+            initialize();
+        }
+        if (!sdlVideoAvailable || sdlWindowHandle == 0L || mGetWindowPosition == null || mGetWindowSize == null) {
+            return null;
+        }
+        try {
+            int[] px = new int[1];
+            int[] py = new int[1];
+            int[] pw = new int[1];
+            int[] ph = new int[1];
+            mGetWindowPosition.invoke(null, sdlWindowHandle, px, py);
+            mGetWindowSize.invoke(null, sdlWindowHandle, pw, ph);
+            return new int[]{px[0], py[0], pw[0], ph[0]};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
      * Restores standard window decorations and original pre-splitscreen bounds when split-screen is disabled.
      */
     public void restoreBorderedWindow(long sdlWindowHandle) {
