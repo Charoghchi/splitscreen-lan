@@ -53,7 +53,6 @@ public final class SplitscreenLanClient implements ClientModInitializer {
         // Reset back to Singleplayer whenever leaving a world
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             config.setSplitscreenEnabled(true);
-            sessionManager.getInProcessSessionManager().clearExtraPlayers();
         });
 
         LOGGER.info(
