@@ -23,6 +23,9 @@ Grab it from [modrinth.com/mod/hakulib](https://modrinth.com/mod/hakulib) — `0
 
 ### Added
 
+- **Every launch starts clean.** Split-screen state and the configured guest players are reset when the
+  game starts, so you no longer reopen the game into a "split-screen is on" layout with only one window
+  and no idea why. Layout and spacing preferences are kept.
 - **The controller cursor only shows up when you use the controller.** Menus, the title screen and the
   desktop keep the normal mouse hand until you press a button on the pad; touching the real mouse gives
   control straight back.
@@ -44,6 +47,25 @@ Grab it from [modrinth.com/mod/hakulib](https://modrinth.com/mod/hakulib) — `0
 - **Zero Mixins, still.** The cursor and the drawing use Fabric API events (`ScreenEvents.afterExtract`) and
   reflection against the running game classes, so it keeps working in 500+ mod modpacks and on OpenGL and
   Vulkan with no conflicts.
+
+### Performance
+
+- **Guest windows are no longer starved of memory.** Secondary players used to launch with a
+  `-Xmx768M` heap on `SerialGC`. A modern client in that budget sits in permanent garbage collection,
+  which is why a second window could drop to single-digit frame rates. Guests now get **3072 MB** and
+  **G1GC** by default, and `Guest RAM` in the settings screen can be raised to 6144 MB.
+- **Guests also render cheaper.** A guest window caps itself at **60 FPS** and an **8 chunk** render
+  distance, borrowed in memory only and handed back when the window stops being a guest, so your
+  `options.txt` is never rewritten by a second instance.
+
+### Window management
+
+- **Windows are linked and locked.** A tiled window can no longer be dragged or resized away from its
+  slot: it snaps back within a quarter of a second. Minimising **any** window minimises the whole set,
+  and restoring it brings the set back - the host follows its guests, guests follow the host. Windows
+  still stay borderless and fill the monitor.
+- **Auto-LAN starts off and stays off.** The world is only opened to LAN when a player actually joins,
+  never on world load, and a leftover `autoLan=true` in an old config file is cleared on startup.
 
 ### Fixed
 
