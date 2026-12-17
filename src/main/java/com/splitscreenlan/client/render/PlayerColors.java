@@ -4,16 +4,16 @@ package com.splitscreenlan.client.render;
  * One accent colour per player slot, used everywhere a player is named: the in-game name chip,
  * the per-player rows in the settings screen, and the controller join prompt.
  *
- * <p>The palette is picked to stay readable on grass, stone and netherrack, and to stay
- * distinguishable from each other at a glance even on a small window.</p>
+ * <p>Red, blue, green and yellow, one per slot, lifted a step brighter than the pure hues so
+ * they stay readable on the dark name chip and do not blur into grass or netherrack.</p>
  */
 public final class PlayerColors {
 
     private static final int[] PALETTE = {
-            0xFF8BD450, // P1 sage
-            0xFFFFC04D, // P2 saffron
-            0xFF5FD3C4, // P3 teal
-            0xFFF27A93  // P4 rose
+            0xFFF2554D, // P1 red
+            0xFF5AA0FF, // P2 blue
+            0xFF86E06A, // P3 green
+            0xFFFFD84D  // P4 yellow
     };
 
     private PlayerColors() {
