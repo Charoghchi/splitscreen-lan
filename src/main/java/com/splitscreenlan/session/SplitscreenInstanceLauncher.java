@@ -103,12 +103,16 @@ public final class SplitscreenInstanceLauncher {
                 cmd.add(vmArg);
             }
 
-            // Ultra-low-RAM footprint for secondary player client (configurable in Splitscreen Settings)
+            // Guest heap is configurable in Splitscreen Settings. It used to default to 768 MB with
+            // SerialGC, which kept a modern client in permanent garbage collection and dropped the
+            // guest window to a few frames per second.
             int maxRamMb = SplitscreenLanClient.getConfig().getChildMaxRamMb();
-            cmd.add("-Xms256M");
+            cmd.add("-Xms512M");
             cmd.add("-Xmx" + maxRamMb + "M");
             cmd.add("-XX:MaxMetaspaceSize=256M");
-            cmd.add("-XX:+UseSerialGC");
+            cmd.add("-XX:+UseG1GC");
+            cmd.add("-XX:+ParallelRefProcEnabled");
+            cmd.add("-XX:MaxGCPauseMillis=50");
 
             cmd.add("-Dsplitscreen.slot=" + targetSlot);
             if (lanPort > 0) {
@@ -144,10 +148,11 @@ public final class SplitscreenInstanceLauncher {
             ACTIVE_CHILD_PROCESSES.put(targetSlot, process);
 
             SplitscreenLanClient.LOGGER.info(
-                    "Launched Splitscreen P{} ('{}') targeting LAN port {} with low-RAM JVM (-Xmx768M).",
+                    "Launched Splitscreen P{} ('{}') targeting LAN port {} with -Xmx{}M.",
                     targetSlot + 1,
                     username,
-                    lanPort
+                    lanPort,
+                    maxRamMb
             );
             return true;
         } catch (Throwable t) {

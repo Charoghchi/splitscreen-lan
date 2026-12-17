@@ -81,7 +81,7 @@ public final class SplitscreenConfigScreen extends Screen {
         addRenderableWidget(Button.builder(
                 Component.literal("Guest RAM: " + config.getChildMaxRamMb() + " MB"),
                 btn -> {
-                    int[] steps = {512, 768, 1024, 1536, 2048};
+                    int[] steps = {1024, 2048, 3072, 4096, 6144};
                     int cur = config.getChildMaxRamMb();
                     int next = steps[0];
                     for (int s : steps) {

@@ -18,7 +18,7 @@ public final class SplitscreenConfig {
     private boolean aspectRatioCorrection = true;
     private boolean perViewportHud = true;
     private int dividerThicknessPx = 2;
-    private int childMaxRamMb = 768;
+    private int childMaxRamMb = 3072;
     private int windowGapPx = 0;
     private boolean showPlayerLabels = true;
     private boolean autoJoinGuestWindow = true;
@@ -97,11 +97,11 @@ public final class SplitscreenConfig {
     }
 
     public int getChildMaxRamMb() {
-        return Math.max(512, Math.min(4096, childMaxRamMb));
+        return Math.max(1024, Math.min(6144, childMaxRamMb));
     }
 
     public void setChildMaxRamMb(int childMaxRamMb) {
-        this.childMaxRamMb = Math.max(512, Math.min(4096, childMaxRamMb));
+        this.childMaxRamMb = Math.max(1024, Math.min(6144, childMaxRamMb));
     }
 
     public int getWindowGapPx() {
